@@ -94,7 +94,7 @@ export const joinGame = (
 ): Connection => {
   const token = tokenFor(code, resumeToken)
   rememberActiveGame({ code, name })
-  return { session: new GuestSession(env.openTransport(code), { name, token }, env.now), code, token }
+  return { session: new GuestSession(env.openTransport(code), { name, token }, env.now, env.saveReplay), code, token }
 }
 
 export const findResumableGame = async (env: NetEnvironment = browserEnvironment()) => {

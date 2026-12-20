@@ -45,6 +45,7 @@ export class HostSession implements NetSession {
   private readonly listeners = new Set<(state: SessionState) => void>()
   private readonly pipes = new Map<string, Pipe>()
   private readonly sent = new Map<string, string>()
+  private readonly replayed = new Set<string>()
   private readonly stop: () => void
   private joined: number
   private persistedRevision = -1
@@ -156,6 +157,7 @@ export class HostSession implements NetSession {
   private forget(peerId: string) {
     this.guests.delete(peerId)
     this.sent.delete(peerId)
+    this.replayed.delete(peerId)
     this.pipes.delete(peerId)
   }
 
@@ -210,10 +212,13 @@ export class HostSession implements NetSession {
     if (!pipe.rate.isDue(now)) return
     if (pipe.inFlight) return pipe.rate.held()
     const snapshot = this.deps.match.snapshotFor(id)
+    const { replay } = this.deps.match
+    if (replay && !this.replayed.has(peerId)) snapshot.replay = replay
     const message: Message = { type: 'snapshot', snapshot, successor: null }
     const serialized = JSON.stringify(message)
     if (this.sent.get(peerId) === serialized) return
     this.sent.set(peerId, serialized)
+    if (snapshot.replay) this.replayed.add(peerId)
     pipe.rate.markSent(now)
     const delivery = this.transport.send(message, peerId)
     if (!(delivery instanceof Promise)) return

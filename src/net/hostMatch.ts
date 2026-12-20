@@ -90,6 +90,7 @@ export class HostMatch {
   private recentEvents: SimEvent[] = []
   private changes = 0
   private replayRecorded = false
+  private finishedReplay: ReplayRecord | null = null
   private readonly frameListeners = new Set<() => void>()
 
   private constructor(private readonly deps: HostMatchDeps) {
@@ -431,12 +432,12 @@ export class HostMatch {
 
   private recordReplay({ snapshot, hash }: SimFrame) {
     const { outcome } = snapshot
-    if (!outcome || this.replayRecorded || !this.deps.onReplay) return
+    if (!outcome || this.replayRecorded) return
     this.replayRecorded = true
     const { seed, bodyId, duration } = this.settings
     const setups = this.campSetups()
     const players = this.members.filter((member) => member.camp !== null)
-    this.deps.onReplay({
+    const record: ReplayRecord = {
       version: 1,
       id: `${seed}-${bodyId}-${duration}-${snapshot.tick}-${hash}`,
       savedAt: this.deps.now(),
@@ -452,7 +453,13 @@ export class HostMatch {
       finalHash: hash,
       winner: outcome.winner,
       reason: outcome.reason,
-    })
+    }
+    this.finishedReplay = record
+    this.deps.onReplay?.(record)
+  }
+
+  get replay() {
+    return this.finishedReplay
   }
 
   private startDriver(untilTick: number) {
@@ -472,6 +479,7 @@ export class HostMatch {
     if (this.phase !== 'playing') return
     this.dispose()
     this.replayRecorded = false
+    this.finishedReplay = null
     this.phase = 'lobby'
     this.frame = null
     this.log = []

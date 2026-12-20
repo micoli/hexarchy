@@ -25,6 +25,7 @@ export const createTestNetwork = () => {
   const drivers: DirectDriver[] = []
   const persisted: Persisted[] = []
   const replays: ReplayRecord[] = []
+  const guestReplays: ReplayRecord[] = []
   const deps: HostMatchDeps = {
     createDriver: (onFrame) => {
       const driver = createDirectDriver(onFrame)
@@ -64,7 +65,7 @@ export const createTestNetwork = () => {
   }
 
   const joinAs = (peerId: string, token: string, name = 'Guest'): Guest => {
-    const session = new GuestSession(hub.connect(peerId), { name, token }, deps.now)
+    const session = new GuestSession(hub.connect(peerId), { name, token }, deps.now, (record) => void guestReplays.push(record))
     const state = { current: { snapshot: null, error: null } as SessionState }
     session.subscribe((next) => (state.current = next))
     return { peerId, session, state }
@@ -80,7 +81,7 @@ export const createTestNetwork = () => {
     for (const driver of drivers) driver.fastForward(ticks)
   }
 
-  return { hub, clock, fastForward, deps, drivers, persisted, replays, step, startHost, joinAs, advanceGame, order }
+  return { hub, clock, fastForward, deps, drivers, persisted, replays, guestReplays, step, startHost, joinAs, advanceGame, order }
 }
 
 export const lobbyOf = (guest: Guest) => guest.state.current.snapshot!.room

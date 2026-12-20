@@ -1,5 +1,6 @@
 import type { RoomAction } from '../shared/lobby'
 import type { Order } from '../shared/orders'
+import type { ReplayRecord } from '../shared/replay'
 import type { Arrival } from './protocol'
 import type { NetSession, SessionState, Transport } from './session'
 
@@ -14,6 +15,7 @@ export class GuestSession implements NetSession {
     private readonly transport: Transport,
     arrival: Arrival,
     private readonly now: () => number = Date.now,
+    private readonly onReplay?: (record: ReplayRecord) => void,
   ) {
     transport.listen({
       peerJoin: () => {},
@@ -30,7 +32,10 @@ export class GuestSession implements NetSession {
         }
         if (from !== this.hostId) return
         if (message.type === 'replaced') return this.publish({ snapshot: null, error: 'replaced' })
-        if (message.type === 'snapshot') this.publish({ snapshot: message.snapshot, error: null })
+        if (message.type !== 'snapshot') return
+        const { replay, ...snapshot } = message.snapshot
+        if (replay) this.onReplay?.(replay)
+        this.publish({ snapshot, error: null })
       },
     })
   }

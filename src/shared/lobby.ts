@@ -2,6 +2,7 @@ import type { MatchDuration } from '../content/matchPresets'
 import type { BotDifficulty } from '../content/netRules'
 import type { Axial } from './hex'
 import type { Order, SimEvent, TimedOrder } from './orders'
+import type { ReplayRecord } from './replay'
 import type { Snapshot } from './snapshot'
 
 export interface LobbySettings {
@@ -61,6 +62,8 @@ export interface NetSnapshot {
   room: RoomState
   game: Snapshot | null
   events: SimEvent[]
+  // Sent once to each guest when the game ends, so they can watch it again later.
+  replay?: ReplayRecord
 }
 
 export type RoomAction =

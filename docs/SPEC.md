@@ -120,7 +120,7 @@ HUD en React superposé au canvas, en HTML/CSS.
 
 Effets sonores (tir, explosion, alerte, construction, production terminée, capacité) via Howler, sans musique (v2). Les sons sont synthétisés au démarrage, sans fichier : voir `docs/SOUNDS.md`. Volume et sourdine sont des préférences locales.
 
-**Replay** : à la fin d'une partie l'Hôte enregistre Seed, Corps céleste, Camps et Ordres (`ReplayRecord`) dans IndexedDB (20 derniers), listés sur la Home. La lecture rejoue la simulation à x1, x2 ou x4, caméra libre, minimap incluse, et compare le hash final à celui enregistré (message d'intégrité). Les Invités n'enregistrent pas. Des Replays de référence (`src/sim/fixtures/replays`, 4 parties couvrant les 6 Factions et les 4 Corps) sont rejoués en CI et leur hash final comparé ; `npm run replays:update` les régénère après un changement volontaire de règles. Sauvegarde de partie en cours en v2.
+**Replay** : à la fin d'une partie l'Hôte enregistre Seed, Corps céleste, Camps et Ordres (`ReplayRecord`) dans IndexedDB (20 derniers), listés sur la Home. La lecture rejoue la simulation à x1, x2 ou x4, caméra libre, minimap incluse, et compare le hash final à celui enregistré (message d'intégrité). L'Hôte transmet le Replay à chaque Invité une seule fois dans l'Instantané, à la fin de la partie ; chacun le sauvegarde localement et peut le rejouer. Des Replays de référence (`src/sim/fixtures/replays`, 4 parties couvrant les 6 Factions et les 4 Corps) sont rejoués en CI et leur hash final comparé ; `npm run replays:update` les régénère après un changement volontaire de règles. Sauvegarde de partie en cours en v2.
 
 ## Performance
 

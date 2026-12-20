@@ -26,7 +26,7 @@ const finishedGame = () => {
   net.step(2)
   net.fastForward(3100)
   net.step(2)
-  return net
+  return Object.assign(net, { guest })
 }
 
 describe('Replay recording', () => {
@@ -41,6 +41,14 @@ describe('Replay recording', () => {
     expect(record.camps.map((camp) => camp.name).slice(0, 2)).toEqual(['Olivier', 'Alice'])
     expect(record.orders.some((entry) => entry.order.kind === 'move')).toBe(true)
     expect(record.endTick).toBeGreaterThan(0)
+  })
+
+  it('hands the Replay to every guest once, identical to the host copy', () => {
+    const net = finishedGame()
+    net.step(6)
+    expect(net.guestReplays).toHaveLength(1)
+    expect(net.guestReplays[0]).toEqual(net.replays[0])
+    expect(net.guest.state.current.snapshot).not.toHaveProperty('replay')
   })
 
   it('plays back to the very same final state hash', () => {
