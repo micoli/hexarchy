@@ -1,0 +1,15 @@
+import type { HexMap } from '../shared/hexMap'
+import type { Order } from '../shared/orders'
+import type { Snapshot } from '../shared/snapshot'
+
+export interface WorldConfig {
+  seed: number
+  bodyId: string
+  width: number
+  height: number
+  unitCount: number
+}
+
+export type ToWorker = { type: 'start'; config: WorldConfig } | { type: 'order'; order: Order }
+
+export type FromWorker = { type: 'ready'; map: HexMap } | { type: 'snapshot'; snapshot: Snapshot; hash: number }
