@@ -1,16 +1,28 @@
 import { DEFAULT_BODY_ID } from '../content/celestialBodies'
+import { DEFAULT_DURATION, isMatchDuration, MAX_CAMPS, MIN_CAMPS } from '../content/matchPresets'
 import type { WorldConfig } from './messages'
 
-const MAP_SIZE = 40
-const UNIT_COUNT = 6
+export const LOCAL_CAMP = 0
+
+const readInteger = (params: URLSearchParams, key: string) => {
+  const value = Number(params.get(key))
+  return params.has(key) && Number.isInteger(value) ? value : null
+}
 
 export const resolveWorldConfig = (): WorldConfig => {
   const params = new URLSearchParams(window.location.search)
-  const requested = Number(params.get('seed'))
-  const seed = params.has('seed') && Number.isInteger(requested) ? requested >>> 0 : Math.floor(Math.random() * 2 ** 32)
-  if (!params.has('seed')) {
+  const requestedSeed = readInteger(params, 'seed')
+  const seed = requestedSeed === null ? Math.floor(Math.random() * 2 ** 32) : requestedSeed >>> 0
+  if (requestedSeed === null) {
     params.set('seed', String(seed))
     window.history.replaceState(null, '', `?${params}`)
   }
-  return { seed, bodyId: params.get('body') ?? DEFAULT_BODY_ID, width: MAP_SIZE, height: MAP_SIZE, unitCount: UNIT_COUNT }
+  const duration = readInteger(params, 'duration')
+  const camps = readInteger(params, 'camps')
+  return {
+    seed,
+    bodyId: params.get('body') ?? DEFAULT_BODY_ID,
+    duration: duration !== null && isMatchDuration(duration) ? duration : DEFAULT_DURATION,
+    campCount: camps !== null && camps >= MIN_CAMPS && camps <= MAX_CAMPS ? camps : MIN_CAMPS,
+  }
 }

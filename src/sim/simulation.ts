@@ -1,33 +1,19 @@
-import { TERRAINS } from '../content/terrains'
-import { type Axial, hexDistance } from '../shared/hex'
-import { type HexMap, mapCenter, tileAt, tileIndex } from '../shared/hexMap'
-import type { Order, TimedOrder } from '../shared/orders'
+import type { MatchPreset } from '../content/matchPresets'
+import type { HexMap } from '../shared/hexMap'
+import type { Order, SimEvent, TimedOrder } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
+import { updateTask } from './economy'
 import { createHasher, hashMapTerrain } from './hash'
-import { findPath, isPassable, nearestPassableTiles } from './pathfinding'
-import { createRng, deriveSeed } from './rng'
-
-export const TICKS_PER_MOVE_COST = 4
-const REPATH_AFTER_WAITING_TICKS = 3
-const SPAWN_RADIUS = 4
-const SPAWN_STREAM = 1
-
-interface UnitState {
-  id: number
-  camp: number
-  tile: Axial
-  next: Axial | null
-  progress: number
-  duration: number
-  path: Axial[]
-  goal: Axial | null
-  waiting: number
-}
+import { stepMovement } from './movement'
+import { applyOrder } from './orders'
+import { updateProduction } from './production'
+import { createWorldState } from './setup'
+import { populationCapOf, populationOf, type World } from './world'
+import type { GeneratedWorld } from './worldGenerator'
 
 export interface SimulationConfig {
-  seed: number
-  map: HexMap
-  unitCount: number
+  world: GeneratedWorld
+  preset: MatchPreset
 }
 
 export interface Simulation {
@@ -36,104 +22,21 @@ export interface Simulation {
   readonly orderLog: readonly TimedOrder[]
   enqueue(order: Order): void
   step(): void
+  drainEvents(): SimEvent[]
   snapshot(): Snapshot
   hash(): number
 }
 
-export const createSimulation = ({ seed, map, unitCount }: SimulationConfig): Simulation => {
-  const mapHash = hashMapTerrain(map.width, map.height, map.terrains)
-  const units = spawnUnits(map, seed, unitCount)
-  const unitsById = new Map(units.map((unit) => [unit.id, unit]))
-  // Ground-layer Réservation de Case: a unit holds its own tile, plus the tile it is entering.
-  const reserved = new Map<number, number>()
-  for (const unit of units) reserved.set(tileIndex(map, unit.tile), unit.id)
-
+export const createSimulation = ({ world: generated, preset }: SimulationConfig): Simulation => {
+  const world = createWorldState(generated, preset)
+  const mapHash = hashMapTerrain(world.map.width, world.map.height, world.map.terrains)
   const pending: Order[] = []
   const orderLog: TimedOrder[] = []
-  let tick = 0
-
-  const blockedFor = (unit: UnitState) => (index: number) => {
-    const holder = reserved.get(index)
-    return holder !== undefined && holder !== unit.id
-  }
-
-  const moveCost = (tile: Axial) => TERRAINS[map.terrains[tileIndex(map, tile)]!]!.moveCost
-
-  const assignGoal = (unit: UnitState, goal: Axial) => {
-    unit.goal = goal
-    unit.waiting = 0
-    unit.path = findPath(map, unit.next ?? unit.tile, goal, blockedFor(unit))
-  }
-
-  const applyMove = (order: Extract<Order, { kind: 'move' }>) => {
-    const ordered = [...new Set(order.unitIds)]
-      .sort((a, b) => a - b)
-      .map((id) => unitsById.get(id))
-      .filter((unit) => unit !== undefined)
-    if (ordered.length === 0) return
-    const orderedIds = new Set(ordered.map((unit) => unit.id))
-    const heldByOthers = (index: number) => {
-      const holder = reserved.get(index)
-      return holder !== undefined && !orderedIds.has(holder)
-    }
-    const targets = nearestPassableTiles(map, order.target, ordered.length, heldByOthers)
-    for (const unit of ordered) {
-      if (targets.length === 0) return
-      let best = 0
-      for (let i = 1; i < targets.length; i++) {
-        if (hexDistance(unit.tile, targets[i]!) < hexDistance(unit.tile, targets[best]!)) best = i
-      }
-      assignGoal(unit, targets.splice(best, 1)[0]!)
-    }
-  }
-
-  const arrive = (unit: UnitState) => {
-    reserved.delete(tileIndex(map, unit.tile))
-    unit.tile = unit.next!
-    unit.next = null
-    unit.progress = 0
-    unit.duration = 0
-  }
-
-  const repath = (unit: UnitState) => {
-    unit.waiting = 0
-    if (!unit.goal) return
-    unit.path = findPath(map, unit.tile, unit.goal, blockedFor(unit))
-  }
-
-  const startNextStep = (unit: UnitState) => {
-    const step = unit.path[0]
-    if (!step) {
-      unit.goal = null
-      return
-    }
-    const index = tileIndex(map, step)
-    if (reserved.has(index)) {
-      unit.waiting += 1
-      if (unit.waiting >= REPATH_AFTER_WAITING_TICKS) repath(unit)
-      return
-    }
-    unit.path.shift()
-    reserved.set(index, unit.id)
-    unit.next = step
-    unit.progress = 0
-    unit.duration = Math.ceil(moveCost(step) * TICKS_PER_MOVE_COST)
-    unit.waiting = 0
-  }
-
-  const updateUnit = (unit: UnitState) => {
-    if (unit.next) {
-      unit.progress += 1
-      if (unit.progress < unit.duration) return
-      arrive(unit)
-    }
-    startNextStep(unit)
-  }
 
   return {
-    map,
+    map: world.map,
     get tick() {
-      return tick
+      return world.tick
     },
     get orderLog() {
       return orderLog
@@ -142,69 +45,110 @@ export const createSimulation = ({ seed, map, unitCount }: SimulationConfig): Si
       pending.push(order)
     },
     step: () => {
-      tick += 1
+      world.tick += 1
       for (const order of pending.splice(0)) {
-        orderLog.push({ tick, order })
-        applyMove(order)
+        orderLog.push({ tick: world.tick, order })
+        applyOrder(world, order)
       }
-      for (const unit of units) updateUnit(unit)
-    },
-    snapshot: () => ({
-      tick,
-      units: units.map((unit) => ({
-        id: unit.id,
-        camp: unit.camp,
-        tile: unit.tile,
-        next: unit.next,
-        progress: unit.progress,
-        duration: unit.duration,
-      })),
-    }),
-    hash: () => {
-      const hasher = createHasher()
-      hasher.int(mapHash)
-      hasher.int(tick)
-      for (const unit of units) {
-        hasher.int(unit.id)
-        hasher.int(unit.tile.q)
-        hasher.int(unit.tile.r)
-        hasher.int(unit.next ? unit.next.q : -1)
-        hasher.int(unit.next ? unit.next.r : -1)
-        hasher.int(unit.progress)
-        hasher.int(unit.duration)
-        hasher.int(unit.waiting)
-        hasher.int(unit.path.length)
-        for (const step of unit.path) {
-          hasher.int(step.q)
-          hasher.int(step.r)
-        }
+      for (const unit of world.units) {
+        stepMovement(world, unit)
+        updateTask(world, unit)
       }
-      return hasher.result()
+      for (const building of world.buildings) updateProduction(world, building)
     },
+    drainEvents: () => world.events.splice(0),
+    snapshot: () => takeSnapshot(world),
+    hash: () => hashWorld(world, mapHash),
   }
 }
 
-const spawnUnits = (map: HexMap, seed: number, count: number): UnitState[] => {
-  const rng = createRng(deriveSeed(seed, SPAWN_STREAM))
-  const center = mapCenter(map)
-  const candidates: Axial[] = []
-  for (let index = 0; index < map.terrains.length; index++) {
-    const tile = tileAt(map, index)
-    if (isPassable(map, index) && hexDistance(tile, center) <= SPAWN_RADIUS) candidates.push(tile)
+const takeSnapshot = (world: World): Snapshot => ({
+  tick: world.tick,
+  camps: world.camps.map((camp) => ({
+    id: camp.id,
+    ore: camp.ore,
+    crystal: camp.crystal,
+    tier: camp.tier,
+    population: populationOf(world, camp.id),
+    populationCap: populationCapOf(world, camp.id),
+  })),
+  units: world.units.map((unit) => ({
+    id: unit.id,
+    camp: unit.camp,
+    kind: unit.kind,
+    tile: unit.tile,
+    next: unit.next,
+    progress: unit.progress,
+    duration: unit.duration,
+    carried: unit.task.kind === 'gather' ? unit.task.carried : 0,
+  })),
+  buildings: world.buildings.map((building) => ({
+    id: building.id,
+    camp: building.camp,
+    kind: building.kind,
+    tile: building.tile,
+    complete: building.complete,
+    buildProgress: building.progress,
+    queue: [...building.queue],
+    produceProgress: building.produceProgress,
+    rally: building.rally,
+  })),
+  deposits: world.deposits.map((deposit) => ({ id: deposit.id, tile: deposit.tile, resource: deposit.resource, amount: deposit.amount })),
+})
+
+const RESOURCE_CODE = { ore: 0, crystal: 1 }
+const UNIT_CODE = { worker: 0, infantry: 1, shooter: 2 }
+const BUILDING_CODE = { hq: 0, refinery: 1, barracks: 2, generator: 3 }
+
+const hashWorld = (world: World, mapHash: number) => {
+  const hasher = createHasher()
+  const tile = (value: { q: number; r: number } | null) => {
+    hasher.int(value ? value.q : -1)
+    hasher.int(value ? value.r : -1)
   }
-  for (let i = candidates.length - 1; i > 0; i--) {
-    const j = rng.int(i + 1)
-    ;[candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!]
+  hasher.int(mapHash)
+  hasher.int(world.tick)
+  for (const camp of world.camps) {
+    hasher.int(camp.ore)
+    hasher.int(camp.crystal)
+    hasher.int(camp.tier)
   }
-  return candidates.slice(0, count).map((tile, id) => ({
-    id,
-    camp: 0,
-    tile,
-    next: null,
-    progress: 0,
-    duration: 0,
-    path: [],
-    goal: null,
-    waiting: 0,
-  }))
+  for (const deposit of world.deposits) {
+    hasher.int(deposit.id)
+    hasher.int(deposit.amount)
+  }
+  for (const building of world.buildings) {
+    hasher.int(building.id)
+    hasher.int(BUILDING_CODE[building.kind])
+    tile(building.tile)
+    tile(building.rally)
+    hasher.int(building.progress)
+    hasher.int(building.produceProgress)
+    for (const queued of building.queue) hasher.int(UNIT_CODE[queued])
+  }
+  for (const unit of world.units) {
+    hasher.int(unit.id)
+    hasher.int(unit.camp)
+    hasher.int(UNIT_CODE[unit.kind])
+    tile(unit.tile)
+    tile(unit.next)
+    hasher.int(unit.progress)
+    hasher.int(unit.duration)
+    hasher.int(unit.waiting)
+    for (const step of unit.path) tile(step)
+    const { task } = unit
+    hasher.int(task.kind === 'idle' ? 0 : task.kind === 'gather' ? 1 : 2)
+    if (task.kind === 'gather') {
+      hasher.int(task.depositId)
+      hasher.int(RESOURCE_CODE[task.resource])
+      hasher.int(task.timer)
+      hasher.int(task.carried)
+      hasher.int(task.wait)
+      hasher.int(task.phase === 'approach' ? 0 : task.phase === 'mine' ? 1 : 2)
+    } else if (task.kind === 'build') {
+      hasher.int(task.buildingId)
+      hasher.int(task.wait)
+    }
+  }
+  return hasher.result()
 }

@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { UnitSnapshot } from '../shared/snapshot'
 import { unitTilePosition } from './interpolation'
 
-const moving: UnitSnapshot = { id: 0, camp: 0, tile: { q: 2, r: 0 }, next: { q: 3, r: 0 }, progress: 2, duration: 4 }
+const moving: UnitSnapshot = {
+  id: 0,
+  camp: 0,
+  kind: 'worker',
+  carried: 0,
+  tile: { q: 2, r: 0 },
+  next: { q: 3, r: 0 },
+  progress: 2,
+  duration: 4,
+}
 
 describe('unitTilePosition', () => {
   it('stays on the tile when idle', () => {

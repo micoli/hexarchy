@@ -1,11 +1,11 @@
 import type { HexMap } from '../shared/hexMap'
-import type { Order } from '../shared/orders'
+import type { Order, SimEvent } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
 import type { FromWorker, ToWorker, WorldConfig } from './messages'
 
 export interface SimClientHandlers {
   onReady(map: HexMap): void
-  onSnapshot(snapshot: Snapshot, receivedAt: number): void
+  onSnapshot(snapshot: Snapshot, events: SimEvent[], receivedAt: number): void
 }
 
 export interface SimClient {
@@ -18,7 +18,7 @@ export const createSimClient = (config: WorldConfig, handlers: SimClientHandlers
   const send = (message: ToWorker) => worker.postMessage(message)
   worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
     if (data.type === 'ready') handlers.onReady(data.map)
-    else handlers.onSnapshot(data.snapshot, performance.now())
+    else handlers.onSnapshot(data.snapshot, data.events, performance.now())
   })
   send({ type: 'start', config })
   return {

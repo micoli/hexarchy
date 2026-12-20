@@ -3,6 +3,7 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  IcosahedronGeometry,
   InstancedMesh,
   MathUtils,
   Matrix4,
@@ -17,7 +18,9 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { BUILDINGS, type BuildingId } from '../content/buildings'
 import { CAMP_COLORS } from '../content/campColors'
+import type { UnitId } from '../content/units'
 import { type Axial, axialToWorld, worldToAxial } from '../shared/hex'
 import { type HexMap, mapCenter, tileIndex } from '../shared/hexMap'
 import type { Snapshot } from '../shared/snapshot'
@@ -25,25 +28,53 @@ import { lerp, unitTilePosition } from './interpolation'
 import { createIsoCamera, type IsoCamera } from './isoCamera'
 import { buildTerrainMesh, tileHeight } from './terrainMesh'
 
-const MAX_UNITS = 512
+const MAX_INSTANCES = 512
 const UNIT_RADIUS = 0.38
 const UNIT_HEIGHT = 0.8
 const PICK_RADIUS = 0.55
 const BACKGROUND = 0x05080d
 const SELECTION_COLOR = 0x7df9ff
 const MARKER_DURATION_MS = 700
+const UNFINISHED_SHADE = 0.45
+const DEPOSIT_FULL_AMOUNT = 1500
+const DEPOSIT_COLORS = { ore: 0x8fb4a3, crystal: 0xb48cff }
+
+const UNIT_LOOK: Record<UnitId, { radius: number; height: number }> = {
+  worker: { radius: 0.7, height: 0.75 },
+  infantry: { radius: 1, height: 1 },
+  shooter: { radius: 0.85, height: 1.25 },
+}
+
+const BUILDING_LOOK: Record<BuildingId, { radius: number; height: number }> = {
+  hq: { radius: 1.05, height: 1.7 },
+  refinery: { radius: 0.8, height: 0.9 },
+  barracks: { radius: 0.9, height: 0.7 },
+  generator: { radius: 0.6, height: 1.25 },
+}
+
+export interface RenderSelection {
+  units: readonly number[]
+  buildingId: number | null
+}
 
 export interface GameRenderer {
+  camera: IsoCamera
   setSnapshot(snapshot: Snapshot, receivedAt: number): void
-  setSelection(ids: readonly number[]): void
+  setSelection(selection: RenderSelection): void
+  setGhost(tile: Axial | null): void
   pickTile(clientX: number, clientY: number): Axial | null
   pickUnit(clientX: number, clientY: number): number | null
   pickUnitsInRect(x0: number, y0: number, x1: number, y1: number): number[]
   showMarker(tile: Axial): void
-  camera: IsoCamera
   resize(): void
   start(tickDurationMs: number): void
   dispose(): void
+}
+
+const flatRing = (inner: number, outer: number) => {
+  const geometry = new RingGeometry(inner, outer, 28)
+  geometry.rotateX(-Math.PI / 2)
+  return geometry
 }
 
 export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): GameRenderer => {
@@ -59,29 +90,31 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   const terrain = buildTerrainMesh(map)
   scene.add(terrain)
 
-  const unitMesh = new InstancedMesh(
-    new CylinderGeometry(UNIT_RADIUS * 0.7, UNIT_RADIUS, UNIT_HEIGHT, 6),
-    new MeshLambertMaterial(),
-    MAX_UNITS,
-  )
-  unitMesh.count = 0
-  unitMesh.frustumCulled = false
-  scene.add(unitMesh)
+  const instanced = (
+    geometry: CylinderGeometry | IcosahedronGeometry | RingGeometry,
+    material: MeshLambertMaterial | MeshBasicMaterial,
+  ) => {
+    const mesh = new InstancedMesh(geometry, material, MAX_INSTANCES)
+    mesh.count = 0
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    return mesh
+  }
 
-  const ringGeometry = new RingGeometry(0.5, 0.62, 28)
-  ringGeometry.rotateX(-Math.PI / 2)
-  const selectionMesh = new InstancedMesh(ringGeometry, new MeshBasicMaterial({ color: SELECTION_COLOR }), MAX_UNITS)
-  selectionMesh.count = 0
-  selectionMesh.frustumCulled = false
-  scene.add(selectionMesh)
+  const unitMesh = instanced(new CylinderGeometry(UNIT_RADIUS * 0.7, UNIT_RADIUS, UNIT_HEIGHT, 6), new MeshLambertMaterial())
+  const buildingMesh = instanced(new CylinderGeometry(0.5, 0.55, 1, 6), new MeshLambertMaterial())
+  const depositMesh = instanced(new IcosahedronGeometry(0.4), new MeshLambertMaterial())
+  const selectionMesh = instanced(flatRing(0.5, 0.62), new MeshBasicMaterial({ color: SELECTION_COLOR }))
 
-  const markerGeometry = new RingGeometry(0.3, 0.42, 28)
-  markerGeometry.rotateX(-Math.PI / 2)
   const markerMaterial = new MeshBasicMaterial({ color: SELECTION_COLOR, transparent: true })
-  const marker = new Mesh(markerGeometry, markerMaterial)
+  const marker = new Mesh(flatRing(0.3, 0.42), markerMaterial)
   marker.visible = false
   scene.add(marker)
   let markerStart = 0
+
+  const ghost = new Mesh(flatRing(0.78, 0.9), new MeshBasicMaterial({ color: SELECTION_COLOR }))
+  ghost.visible = false
+  scene.add(ghost)
 
   const center = axialToWorld(mapCenter(map))
   const corner = axialToWorld({ q: map.width, r: map.height })
@@ -96,12 +129,15 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   const position = new Vector3()
   const color = new Color()
 
-  let snapshot: Snapshot = { tick: 0, units: [] }
+  let snapshot: Snapshot = { tick: 0, camps: [], units: [], buildings: [], deposits: [] }
   let receivedAt = performance.now()
   let tickDuration = 100
-  let selected = new Set<number>()
+  let selectedUnits = new Set<number>()
+  let selectedBuilding: number | null = null
   let unitPositions = new Float32Array(0)
   let lastFrame = performance.now()
+
+  const campColor = (camp: number) => CAMP_COLORS[camp % CAMP_COLORS.length]!
 
   const updateRay = (clientX: number, clientY: number) => {
     const rect = canvas.getBoundingClientRect()
@@ -109,35 +145,67 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     raycaster.setFromCamera(pointer, iso.camera)
   }
 
-  const heightAt = (tile: Axial, next: Axial | null, progress: number) => {
-    const from = tileIndex(map, tile)
-    const to = next ? tileIndex(map, next) : from
-    return lerp(tileHeight(map, from), tileHeight(map, to), progress)
+  const groundAt = (tile: Axial) => tileHeight(map, tileIndex(map, tile))
+
+  const place = (mesh: InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+    scale.set(sx, sy, sz)
+    mesh.setMatrixAt(index, matrix.compose(position.set(x, y, z), rotation, scale))
+    scale.set(1, 1, 1)
+  }
+
+  const finish = (mesh: InstancedMesh, count: number) => {
+    mesh.count = count
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 
   const updateUnits = (alpha: number) => {
     const { units } = snapshot
     if (unitPositions.length < units.length * 3) unitPositions = new Float32Array(units.length * 3)
-    unitMesh.count = units.length
-    let ringCount = 0
+    let rings = 0
     units.forEach((unit, i) => {
       const pose = unitTilePosition(unit, alpha)
       const { x, z } = axialToWorld(pose)
-      const ground = heightAt(unit.tile, unit.next, pose.progress)
+      const from = groundAt(unit.tile)
+      const ground = lerp(from, unit.next ? groundAt(unit.next) : from, pose.progress)
+      const look = UNIT_LOOK[unit.kind]
+      const y = ground + (UNIT_HEIGHT * look.height) / 2
       unitPositions[i * 3] = x
-      unitPositions[i * 3 + 1] = ground + UNIT_HEIGHT / 2
+      unitPositions[i * 3 + 1] = y
       unitPositions[i * 3 + 2] = z
-      position.set(x, ground + UNIT_HEIGHT / 2, z)
-      unitMesh.setMatrixAt(i, matrix.compose(position, rotation, scale))
-      unitMesh.setColorAt(i, color.setHex(CAMP_COLORS[unit.camp % CAMP_COLORS.length]!))
-      if (!selected.has(unit.id)) return
-      position.set(x, ground + 0.03, z)
-      selectionMesh.setMatrixAt(ringCount++, matrix.compose(position, rotation, scale))
+      place(unitMesh, i, x, y, z, look.radius, look.height, look.radius)
+      unitMesh.setColorAt(i, color.setHex(campColor(unit.camp)))
+      if (selectedUnits.has(unit.id)) place(selectionMesh, rings++, x, ground + 0.03, z, 1, 1, 1)
     })
-    selectionMesh.count = ringCount
-    unitMesh.instanceMatrix.needsUpdate = true
-    if (unitMesh.instanceColor) unitMesh.instanceColor.needsUpdate = true
-    selectionMesh.instanceMatrix.needsUpdate = true
+    finish(unitMesh, units.length)
+    return rings
+  }
+
+  const updateBuildings = (rings: number) => {
+    const { buildings } = snapshot
+    buildings.forEach((building, i) => {
+      const { x, z } = axialToWorld(building.tile)
+      const look = BUILDING_LOOK[building.kind]
+      const ground = groundAt(building.tile)
+      const total = building.complete ? 1 : Math.max(building.buildProgress / Math.max(BUILDINGS[building.kind].buildTicks, 1), 0.08)
+      const height = look.height * (0.3 + 0.7 * total)
+      place(buildingMesh, i, x, ground + height / 2, z, look.radius, height, look.radius)
+      buildingMesh.setColorAt(i, color.setHex(campColor(building.camp)).multiplyScalar(building.complete ? 1 : UNFINISHED_SHADE))
+      if (building.id === selectedBuilding) place(selectionMesh, rings++, x, ground + 0.03, z, 1.7, 1, 1.7)
+    })
+    finish(buildingMesh, buildings.length)
+    return rings
+  }
+
+  const updateDeposits = () => {
+    const { deposits } = snapshot
+    deposits.forEach((deposit, i) => {
+      const { x, z } = axialToWorld(deposit.tile)
+      const size = 0.55 + 0.6 * Math.min(1, deposit.amount / DEPOSIT_FULL_AMOUNT)
+      place(depositMesh, i, x, groundAt(deposit.tile) + 0.3 * size, z, size, size, size)
+      depositMesh.setColorAt(i, color.setHex(DEPOSIT_COLORS[deposit.resource]))
+    })
+    finish(depositMesh, deposits.length)
   }
 
   const updateMarker = (now: number) => {
@@ -152,7 +220,9 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     const deltaSeconds = Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
     iso.update(deltaSeconds)
-    updateUnits(MathUtils.clamp((now - receivedAt) / tickDuration, 0, 1))
+    const rings = updateBuildings(updateUnits(MathUtils.clamp((now - receivedAt) / tickDuration, 0, 1)))
+    finish(selectionMesh, rings)
+    updateDeposits()
     updateMarker(now)
     renderer.render(scene, iso.camera)
   }
@@ -170,8 +240,15 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       snapshot = next
       receivedAt = time
     },
-    setSelection: (ids) => {
-      selected = new Set(ids)
+    setSelection: ({ units, buildingId }) => {
+      selectedUnits = new Set(units)
+      selectedBuilding = buildingId
+    },
+    setGhost: (tile) => {
+      ghost.visible = tile !== null
+      if (!tile) return
+      const { x, z } = axialToWorld(tile)
+      ghost.position.set(x, groundAt(tile) + 0.06, z)
     },
     pickTile: (clientX, clientY) => {
       updateRay(clientX, clientY)
@@ -210,7 +287,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     },
     showMarker: (tile) => {
       const { x, z } = axialToWorld(tile)
-      marker.position.set(x, tileHeight(map, tileIndex(map, tile)) + 0.04, z)
+      marker.position.set(x, groundAt(tile) + 0.04, z)
       markerStart = performance.now()
     },
     resize,
@@ -222,9 +299,9 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     dispose: () => {
       renderer.setAnimationLoop(null)
       terrain.geometry.dispose()
-      markerGeometry.dispose()
-      unitMesh.dispose()
-      selectionMesh.dispose()
+      for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh]) mesh.dispose()
+      marker.geometry.dispose()
+      ghost.geometry.dispose()
       renderer.dispose()
     },
   }

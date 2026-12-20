@@ -20,7 +20,13 @@ export const GameScreen = () => {
     <main className="game">
       <canvas ref={canvasRef} />
       <SelectionBox rect={selectionRect} />
-      <Hud {...hud} onRotate={(direction) => sessionRef.current?.rotate(direction)} />
+      <Hud
+        {...hud}
+        onRotate={(direction) => sessionRef.current?.rotate(direction)}
+        onBuild={(building) => sessionRef.current?.startPlacement(building)}
+        onCancelPlacement={() => sessionRef.current?.cancelPlacement()}
+        onProduce={(unit) => sessionRef.current?.produce(unit)}
+      />
     </main>
   )
 }
