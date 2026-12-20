@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { AbilityId } from '../content/abilities'
 import type { BuildingId } from '../content/buildings'
 import type { Stance } from '../content/combat'
 import type { UnitId } from '../content/units'
@@ -14,6 +15,7 @@ export interface SelectedUnit {
   hp: number
   shield: number
   stance: Stance
+  burrowed: boolean
 }
 
 export interface MinimapDot {
@@ -45,6 +47,8 @@ export interface HudStats {
   selectedUnits: SelectedUnit[]
   selectedBuilding: BuildingSnapshot | null
   placing: BuildingId | null
+  // An active Capacité waiting for its target on the map.
+  armedAbility: AbilityId | null
   notice: Notice | null
   alerts: HudAlert[]
   // Left click will A-move the selection.
@@ -75,6 +79,7 @@ export const INITIAL_HUD: HudStats = {
   selectedUnits: [],
   selectedBuilding: null,
   placing: null,
+  armedAbility: null,
   notice: null,
   alerts: [],
   attackMoveArmed: false,

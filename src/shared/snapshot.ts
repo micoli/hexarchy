@@ -16,6 +16,11 @@ export interface UnitSnapshot {
   hp: number
   shield: number
   stance: Stance
+  burrowed: boolean
+  // Own side and Spectateur only: a rival sees an Illusion as a real unit.
+  illusion: boolean
+  // Camps that currently unmask this unit while it is buried; the Hôte drops it for everyone else.
+  detectedBy: number[]
 }
 
 export interface BuildingSnapshot {
@@ -52,6 +57,8 @@ export interface CampSnapshot {
   // Tier being researched, or 0.
   researchTier: number
   researchProgress: number
+  // Ticks left before each active Capacité can be fired again; 0 when ready.
+  abilityCooldowns: number[]
 }
 
 // One bit per tile, see shared/bits.
@@ -67,8 +74,19 @@ export interface ShotSnapshot {
   indirect: boolean
 }
 
+export type BlastKind = 'damage' | 'shield' | 'heal' | 'haste' | 'illusion' | 'spawn'
+
+export interface BlastSnapshot {
+  camp: number
+  tile: Axial
+  radius: number
+  kind: BlastKind
+}
+
 export interface HazardSnapshot {
   id: number
+  // Danger environnemental of the Corps céleste, for its look and name.
+  kind: string
   tile: Axial
   radius: number
   phase: 'alert' | 'active'
@@ -100,6 +118,20 @@ export interface Snapshot {
   // Indexed by Camp. The sim fills every entry; `snapshotFor` keeps only the viewer's own.
   fog: (FogSnapshot | null)[]
   shots: ShotSnapshot[]
+  blasts: BlastSnapshot[]
   hazards: HazardSnapshot[]
   outcome: Outcome | null
+}
+
+export const INITIAL_SNAPSHOT: Snapshot = {
+  tick: 0,
+  camps: [],
+  units: [],
+  buildings: [],
+  deposits: [],
+  fog: [],
+  shots: [],
+  blasts: [],
+  hazards: [],
+  outcome: null,
 }

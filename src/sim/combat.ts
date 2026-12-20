@@ -1,12 +1,15 @@
 import { BUILDINGS } from '../content/buildings'
 import { COMBAT_RULES, DAMAGE_MULTIPLIERS, type DamageType, type Layer } from '../content/combat'
+import { passivesOf } from '../content/factions'
 import { TERRAINS } from '../content/terrains'
 import { type AttackDef, UNITS } from '../content/units'
 import { type Axial, hexDistance, hexLine } from '../shared/hex'
 import { tileIndex } from '../shared/hexMap'
+import { setBurrowed } from './burrow'
+import { isDetectedBy } from './detection'
 import { assignGoal, stopMoving } from './movement'
 import { isVisibleTo } from './vision'
-import { type BuildingState, findTarget, reservationsFor, type TargetRef, type UnitState, type World } from './world'
+import { type BuildingState, findTarget, isIllusion, reservationsFor, type TargetRef, type UnitState, type World } from './world'
 
 export type Entity = UnitState | BuildingState
 
@@ -15,7 +18,26 @@ const LEASH_BONUS = 2
 
 export const isUnit = (entity: Entity): entity is UnitState => 'task' in entity
 
-export const layerOf = (entity: Entity): Layer => (isUnit(entity) ? UNITS[entity.kind].layer : 'ground')
+export const layerOf = (entity: Entity): Layer => {
+  if (!isUnit(entity)) return 'ground'
+  return entity.burrowed ? 'underground' : UNITS[entity.kind].layer
+}
+
+// A buried unit can only be hit by a Camp that detects it, and only by weapons that reach the ground.
+export const isHittable = (world: World, camp: number, layers: readonly Layer[], entity: Entity) => {
+  if (isUnit(entity) && entity.burrowed) return layers.includes('ground') && isDetectedBy(world, entity, camp)
+  return layers.includes(layerOf(entity))
+}
+
+export const attackRange = (world: World, unit: UnitState, attack: AttackDef) =>
+  attack.range + (attack.indirect ? (passivesOf(world.camps[unit.camp]!.factionId).indirectRangeBonus ?? 0) : 0)
+
+const attackPower = (world: World, unit: UnitState, attack: AttackDef) => {
+  if (isIllusion(unit)) return 0
+  if (world.tick > unit.ambushUntil) return attack.damage
+  const bonus = (UNITS[unit.kind].burrow?.ambushBonusPercent ?? 0) + (passivesOf(world.camps[unit.camp]!.factionId).ambushBonusPercent ?? 0)
+  return Math.floor((attack.damage * (100 + bonus)) / 100)
+}
 
 const defOf = (entity: Entity) => (isUnit(entity) ? UNITS[entity.kind] : BUILDINGS[entity.kind])
 
@@ -82,7 +104,7 @@ export const dealDamage = (world: World, victim: Entity, base: number, type: Dam
 
 const resolveTarget = (world: World, unit: UnitState, attack: AttackDef, ref: TargetRef) => {
   const entity = findTarget(world, ref)
-  if (!entity || !isEnemy(world, unit.camp, entity) || !attack.targets.includes(layerOf(entity))) return undefined
+  if (!entity || !isEnemy(world, unit.camp, entity) || !isHittable(world, unit.camp, attack.targets, entity)) return undefined
   return isVisibleTo(world, unit.camp, entity.tile) ? entity : undefined
 }
 
@@ -90,7 +112,7 @@ const acquire = (world: World, unit: UnitState, attack: AttackDef, maxRange: num
   let best: { ref: TargetRef; entity: Entity } | null = null
   let bestScore = Number.POSITIVE_INFINITY
   const consider = (kind: TargetRef['kind'], entity: Entity) => {
-    if (!isEnemy(world, unit.camp, entity) || !attack.targets.includes(layerOf(entity))) return
+    if (!isEnemy(world, unit.camp, entity) || !isHittable(world, unit.camp, attack.targets, entity)) return
     const distance = hexDistance(unit.tile, entity.tile)
     if (distance > maxRange || distance < attack.minRange || !isVisibleTo(world, unit.camp, entity.tile)) return
     const score = distance * 2 + (kind === 'building' ? 1 : 0)
@@ -109,11 +131,13 @@ const isIdle = (unit: UnitState) => unit.order.kind === 'none' && unit.task.kind
 const fire = (world: World, unit: UnitState, attack: AttackDef, target: Entity) => {
   unit.cooldown = attack.cooldown
   world.shots.push({ camp: unit.camp, from: unit.tile, to: target.tile, indirect: attack.indirect })
-  if (attack.splash === 0) return dealDamage(world, target, attack.damage, attack.type, unit.camp)
+  const power = attackPower(world, unit, attack)
+  unit.ambushUntil = 0
+  if (attack.splash === 0) return dealDamage(world, target, power, attack.type, unit.camp)
   const splash = (entity: Entity) => {
     const distance = hexDistance(entity.tile, target.tile)
-    if (distance > attack.splash || !isEnemy(world, unit.camp, entity) || !attack.targets.includes(layerOf(entity))) return
-    const damage = distance === 0 ? attack.damage : Math.floor((attack.damage * COMBAT_RULES.splashFalloffPercent) / 100)
+    if (distance > attack.splash || !isEnemy(world, unit.camp, entity) || !isHittable(world, unit.camp, attack.targets, entity)) return
+    const damage = distance === 0 ? power : Math.floor((power * COMBAT_RULES.splashFalloffPercent) / 100)
     dealDamage(world, entity, damage, attack.type, unit.camp)
   }
   for (const other of world.units) splash(other)
@@ -133,9 +157,10 @@ const resumeMarch = (world: World, unit: UnitState) => {
 
 const engage = (world: World, unit: UnitState, attack: AttackDef, target: Entity) => {
   const distance = hexDistance(unit.tile, target.tile)
+  const range = attackRange(world, unit, attack)
   const reachable =
     distance >= attack.minRange &&
-    distance <= attack.range &&
+    distance <= range &&
     (attack.indirect || hasLineOfSight(world, unit.tile, target.tile, layerOf(unit), layerOf(target)))
   if (reachable) {
     if (unit.goal !== null) stopMoving(unit)
@@ -146,7 +171,7 @@ const engage = (world: World, unit: UnitState, attack: AttackDef, target: Entity
   if (distance < attack.minRange) return
   const explicit = unit.order.kind !== 'none'
   const mayChase = explicit || unit.stance === 'aggressive'
-  const leash = attack.range + COMBAT_RULES.acquireBonusRange + LEASH_BONUS
+  const leash = range + COMBAT_RULES.acquireBonusRange + LEASH_BONUS
   if (!mayChase || (!explicit && distance > leash)) {
     unit.target = null
     return
@@ -154,10 +179,18 @@ const engage = (world: World, unit: UnitState, attack: AttackDef, target: Entity
   if (unit.goal === null || hexDistance(unit.goal, target.tile) > 1) assignGoal(world, unit, target.tile)
 }
 
+// A buried unit comes up by itself when a visible enemy gets within its ambush range.
+const surfaceOnAmbush = (world: World, unit: UnitState, attack: AttackDef) => {
+  const burrow = UNITS[unit.kind].burrow
+  if (!burrow || !acquire(world, unit, attack, burrow.ambushRange)) return false
+  return setBurrowed(world, unit, false)
+}
+
 export const stepUnitCombat = (world: World, unit: UnitState) => {
   const attack = UNITS[unit.kind].attack
   if (!attack) return
   if (unit.cooldown > 0) unit.cooldown -= 1
+  if (unit.burrowed && !surfaceOnAmbush(world, unit, attack)) return
   let target = unit.target ? resolveTarget(world, unit, attack, unit.target) : undefined
   if (unit.target && !target) {
     unit.target = null
@@ -166,7 +199,8 @@ export const stepUnitCombat = (world: World, unit: UnitState) => {
   if (!target && world.tick % COMBAT_RULES.acquireEveryTicks === unit.id % COMBAT_RULES.acquireEveryTicks) {
     const marching = unit.order.kind === 'amove'
     if (marching || isIdle(unit)) {
-      const reach = marching || unit.stance === 'aggressive' ? attack.range + COMBAT_RULES.acquireBonusRange : attack.range
+      const range = attackRange(world, unit, attack)
+      const reach = marching || unit.stance === 'aggressive' ? range + COMBAT_RULES.acquireBonusRange : range
       const found = acquire(world, unit, attack, reach)
       if (found) {
         unit.target = found.ref
@@ -209,7 +243,7 @@ export const removeBuilding = (world: World, building: BuildingState) => {
 
 const credit = (world: World, entity: Entity) => {
   const killer = world.camps[entity.lastHitBy]
-  if (killer && killer.id !== entity.camp && isUnit(entity)) killer.kills += 1
+  if (killer && killer.id !== entity.camp && isUnit(entity) && !isIllusion(entity)) killer.kills += 1
 }
 
 export const removeDestroyed = (world: World) => {

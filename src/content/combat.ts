@@ -1,6 +1,6 @@
 export type DamageType = 'kinetic' | 'energy' | 'explosive'
 export type ArmorClass = 'light' | 'heavy' | 'shield'
-export type Layer = 'ground' | 'air'
+export type Layer = 'ground' | 'air' | 'underground'
 export type Stance = 'aggressive' | 'defensive'
 
 export const DAMAGE_TYPES: readonly DamageType[] = ['kinetic', 'energy', 'explosive']
@@ -23,4 +23,11 @@ export const COMBAT_RULES = {
   splashFalloffPercent: 50,
   minDamage: 1,
   shotFlashTicks: 3,
+  // An Illusion lasts about 30 s; a detector this close, or the first hit it takes, unmasks it.
+  illusionTicks: 300,
+  // Any unit or building this close to a buried unit reveals it, whatever it is.
+  burrowProximity: 1,
+  hasteSpeedPercent: 100,
+  blastVisibleTicks: 4,
+  ambushWindowTicks: 30,
 }

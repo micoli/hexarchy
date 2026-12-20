@@ -1,4 +1,4 @@
-import { DEFAULT_FACTION_ID } from '../content/factions'
+import { ACTIVE_SLOTS, DEFAULT_FACTION_ID } from '../content/factions'
 import type { MatchPreset } from '../content/matchPresets'
 import type { BotDifficulty } from '../content/netRules'
 import { TICK_RATE_HZ } from '../shared/constants'
@@ -41,6 +41,7 @@ export const createWorldState = (
         research: null,
         crystalMined: 0,
         kills: 0,
+        abilityReadyAt: Array.from({ length: ACTIVE_SLOTS }, () => 0),
       }
     }),
     units: [],
@@ -48,6 +49,7 @@ export const createWorldState = (
     deposits: [],
     reserved: new Map(),
     airReserved: new Map(),
+    undergroundReserved: new Map(),
     obstacles: new Set(),
     nextUnitId: 0,
     nextBuildingId: 0,
@@ -58,6 +60,7 @@ export const createWorldState = (
     endTick: preset.duration * 60 * TICK_RATE_HZ,
     outcome: null,
     shots: [],
+    blasts: [],
     events: [],
     actingCamp: 0,
   }

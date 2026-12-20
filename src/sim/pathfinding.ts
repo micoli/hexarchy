@@ -45,6 +45,9 @@ export const moveCostAt = (map: HexMap, index: number) => TERRAINS[map.terrains[
 
 export type BlockedPredicate = (index: number) => boolean
 
+// Bounds the work of one search: past this, the path leads to the closest tile reached.
+const MAX_EXPANSIONS = 700
+
 // Returns the steps after `start`. When the goal cannot be reached, ends on the reachable tile closest to it.
 export const findPath = (map: HexMap, start: Axial, goal: Axial, isBlocked: BlockedPredicate = () => false): Axial[] => {
   const startIndex = tileIndex(map, start)
@@ -62,10 +65,12 @@ export const findPath = (map: HexMap, start: Axial, goal: Axial, isBlocked: Bloc
   cost[startIndex] = 0
   push(heap, { f: bestDistance * MIN_MOVE_COST, h: bestDistance, index: startIndex })
 
-  while (heap.length > 0) {
+  let expansions = 0
+  while (heap.length > 0 && expansions < MAX_EXPANSIONS) {
     const { index } = pop(heap)
     if (closed[index]) continue
     closed[index] = 1
+    expansions += 1
     if (index === goalIndex) {
       bestIndex = index
       break

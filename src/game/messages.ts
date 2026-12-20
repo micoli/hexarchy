@@ -6,5 +6,4 @@ export type ToWorker = { type: 'start'; start: SimStart } | { type: 'order'; ord
 export interface FromWorker {
   type: 'frame'
   frame: SimFrame
-  hash: number
 }

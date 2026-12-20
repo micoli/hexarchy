@@ -1,3 +1,5 @@
+import { COMBAT_RULES } from '../content/combat'
+import { passivesOf } from '../content/factions'
 import { UNITS } from '../content/units'
 import { type Axial, hexDistance, hexLine } from '../shared/hex'
 import { tileIndex } from '../shared/hexMap'
@@ -5,6 +7,12 @@ import { findPath, moveCostAt } from './pathfinding'
 import { blockedFor, isAir, reservationsFor, type UnitState, type World } from './world'
 
 const REPATH_AFTER_WAITING_TICKS = 3
+
+// Percent of the base speed: Faction passive for air units, then the haste of an active Capacité.
+const speedPercent = (world: World, unit: UnitState) => {
+  const flying = isAir(unit) ? (passivesOf(world.camps[unit.camp]!.factionId).airSpeedPercent ?? 0) : 0
+  return 100 + flying + (unit.hasteUntil > world.tick ? COMBAT_RULES.hasteSpeedPercent : 0)
+}
 
 export const isSettled = (unit: UnitState) => unit.next === null && unit.path.length === 0
 
@@ -62,7 +70,8 @@ const startNextStep = (world: World, unit: UnitState) => {
   reserved.set(index, unit.id)
   unit.next = step
   unit.progress = 0
-  unit.duration = Math.ceil((isAir(unit) ? 1 : moveCostAt(world.map, index)) * UNITS[unit.kind].moveTicksPerCost)
+  const base = (isAir(unit) ? 1 : moveCostAt(world.map, index)) * UNITS[unit.kind].moveTicksPerCost
+  unit.duration = Math.max(1, Math.round((base * 100) / speedPercent(world, unit)))
   unit.waiting = 0
 }
 

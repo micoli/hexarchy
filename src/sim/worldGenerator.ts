@@ -21,6 +21,7 @@ export interface DepositPlacement {
 
 export interface HazardPlan {
   id: number
+  kind: string
   tile: Axial
   radius: number
   damagePerTick: number
@@ -119,6 +120,7 @@ const planHazards = (seed: number, body: CelestialBodyDef, map: HexMap, starts: 
     const startTick = alertTick + hazard.alertTicks
     plans.push({
       id: plans.length,
+      kind: hazard.id,
       tile,
       radius: hazard.radius,
       damagePerTick: hazard.damagePerTick,

@@ -39,5 +39,5 @@ export const BuildingSelected: StoryObj<typeof Hud> = { args: { selectedUnits: [
 export const Placing: StoryObj<typeof Hud> = { args: { placing: 'refinery' } }
 export const WithAlert: StoryObj<typeof Hud> = { args: { notice: { reason: 'insufficient-resources', untilTick: 9999 } } }
 export const UnderAttack: StoryObj<typeof Hud> = {
-  args: { alerts: [{ kind: 'hq-attacked' }, { kind: 'hazard-imminent', seconds: 18 }] },
+  args: { alerts: [{ kind: 'hq-attacked' }, { kind: 'hazard-imminent', hazard: 'lightning-storm', seconds: 18 }] },
 }

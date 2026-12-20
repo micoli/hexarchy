@@ -1,7 +1,24 @@
 import type { ArmorClass, DamageType, Layer } from './combat'
 import type { FactionId } from './factions'
 
-export type UnitId = 'worker' | 'infantry' | 'shooter' | 'mortar' | 'drone' | 'titan' | 'warden'
+export type UnitId =
+  | 'worker'
+  | 'infantry'
+  | 'shooter'
+  | 'mortar'
+  | 'drone'
+  | 'titan'
+  | 'warden'
+  | 'gunship'
+  | 'skyfortress'
+  | 'howitzer'
+  | 'railgun'
+  | 'trickster'
+  | 'phantom'
+  | 'burrower'
+  | 'devourer'
+  | 'swarmling'
+  | 'spitter'
 
 export interface AttackDef {
   damage: number
@@ -14,6 +31,13 @@ export interface AttackDef {
   // Tir indirect: needs no line of sight.
   indirect: boolean
   targets: readonly Layer[]
+}
+
+export interface BurrowDef {
+  // Extra damage of the first shot after surfacing, in percent.
+  ambushBonusPercent: number
+  // A buried unit surfaces on its own when a visible enemy gets this close.
+  ambushRange: number
 }
 
 export interface UnitDef {
@@ -36,6 +60,9 @@ export interface UnitDef {
   moveTicksPerCost: number
   carryCapacity: number
   builder: boolean
+  // Cases within which this unit unmasks Illusions and buried units; 0 for none.
+  detect: number
+  burrow: BurrowDef | null
 }
 
 const BOTH: readonly Layer[] = ['ground', 'air']
@@ -54,6 +81,8 @@ const base = {
   attack: null,
   carryCapacity: 0,
   builder: false,
+  detect: 0,
+  burrow: null,
   population: 1,
   moveTicksPerCost: 4,
 } as const satisfies Partial<UnitDef>
@@ -99,9 +128,10 @@ export const UNITS: Record<UnitId, UnitDef> = {
     produceTicks: 100,
     hp: 45,
     vision: 8,
+    detect: 4,
     tier: 2,
     layer: 'air',
-    moveTicksPerCost: 2,
+    moveTicksPerCost: 3,
     attack: { damage: 5, type: 'energy', range: 3, minRange: 0, cooldown: 6, splash: 0, indirect: false, targets: BOTH },
   },
   titan: {
@@ -135,7 +165,155 @@ export const UNITS: Record<UnitId, UnitDef> = {
     vision: 6,
     tier: 2,
     faction: 'guardians',
+    detect: 3,
     attack: { damage: 10, type: 'energy', range: 3, minRange: 0, cooldown: 8, splash: 0, indirect: false, targets: BOTH },
+  },
+  gunship: {
+    ...base,
+    id: 'gunship',
+    ore: 130,
+    crystal: 30,
+    produceTicks: 130,
+    population: 2,
+    hp: 90,
+    armor: 1,
+    vision: 7,
+    tier: 2,
+    layer: 'air',
+    faction: 'aerians',
+    moveTicksPerCost: 3,
+    attack: { damage: 9, type: 'energy', range: 3, minRange: 0, cooldown: 7, splash: 0, indirect: false, targets: BOTH },
+  },
+  skyfortress: {
+    ...base,
+    id: 'skyfortress',
+    ore: 260,
+    crystal: 120,
+    produceTicks: 260,
+    population: 4,
+    hp: 350,
+    armor: 2,
+    armorClass: 'heavy',
+    vision: 6,
+    tier: 3,
+    elite: true,
+    layer: 'air',
+    faction: 'aerians',
+    moveTicksPerCost: 6,
+    attack: { damage: 28, type: 'explosive', range: 4, minRange: 0, cooldown: 18, splash: 1, indirect: false, targets: GROUND },
+  },
+  howitzer: {
+    ...base,
+    id: 'howitzer',
+    ore: 150,
+    crystal: 20,
+    produceTicks: 170,
+    population: 3,
+    hp: 70,
+    vision: 5,
+    tier: 2,
+    faction: 'artillerists',
+    moveTicksPerCost: 8,
+    attack: { damage: 40, type: 'explosive', range: 11, minRange: 4, cooldown: 40, splash: 1, indirect: true, targets: GROUND },
+  },
+  railgun: {
+    ...base,
+    id: 'railgun',
+    ore: 240,
+    crystal: 130,
+    produceTicks: 250,
+    population: 4,
+    hp: 160,
+    armor: 2,
+    armorClass: 'heavy',
+    vision: 6,
+    tier: 3,
+    elite: true,
+    faction: 'artillerists',
+    moveTicksPerCost: 8,
+    attack: { damage: 90, type: 'energy', range: 9, minRange: 2, cooldown: 45, splash: 0, indirect: false, targets: BOTH },
+  },
+  trickster: {
+    ...base,
+    id: 'trickster',
+    ore: 100,
+    crystal: 25,
+    produceTicks: 100,
+    hp: 50,
+    vision: 6,
+    tier: 2,
+    faction: 'illusionists',
+    attack: { damage: 7, type: 'energy', range: 4, minRange: 0, cooldown: 7, splash: 0, indirect: false, targets: BOTH },
+  },
+  phantom: {
+    ...base,
+    id: 'phantom',
+    ore: 200,
+    crystal: 110,
+    produceTicks: 220,
+    population: 3,
+    hp: 160,
+    armor: 1,
+    vision: 7,
+    detect: 3,
+    tier: 3,
+    elite: true,
+    faction: 'illusionists',
+    attack: { damage: 16, type: 'energy', range: 5, minRange: 0, cooldown: 10, splash: 0, indirect: false, targets: BOTH },
+  },
+  burrower: {
+    ...base,
+    id: 'burrower',
+    ore: 90,
+    produceTicks: 90,
+    hp: 70,
+    vision: 4,
+    faction: 'burrowers',
+    moveTicksPerCost: 5,
+    burrow: { ambushBonusPercent: 100, ambushRange: 2 },
+    attack: { damage: 12, type: 'kinetic', range: 1, minRange: 0, cooldown: 8, splash: 0, indirect: false, targets: GROUND },
+  },
+  devourer: {
+    ...base,
+    id: 'devourer',
+    ore: 230,
+    crystal: 120,
+    produceTicks: 240,
+    population: 3,
+    hp: 280,
+    armor: 2,
+    armorClass: 'heavy',
+    vision: 5,
+    tier: 3,
+    elite: true,
+    faction: 'burrowers',
+    moveTicksPerCost: 6,
+    burrow: { ambushBonusPercent: 100, ambushRange: 2 },
+    attack: { damage: 35, type: 'explosive', range: 1, minRange: 0, cooldown: 15, splash: 1, indirect: false, targets: GROUND },
+  },
+  swarmling: {
+    ...base,
+    id: 'swarmling',
+    ore: 25,
+    produceTicks: 30,
+    hp: 22,
+    vision: 5,
+    faction: 'swarm',
+    moveTicksPerCost: 3,
+    attack: { damage: 4, type: 'kinetic', range: 1, minRange: 0, cooldown: 5, splash: 0, indirect: false, targets: GROUND },
+  },
+  spitter: {
+    ...base,
+    id: 'spitter',
+    ore: 60,
+    crystal: 10,
+    produceTicks: 60,
+    hp: 40,
+    vision: 5,
+    tier: 2,
+    faction: 'swarm',
+    moveTicksPerCost: 3,
+    attack: { damage: 5, type: 'energy', range: 3, minRange: 0, cooldown: 6, splash: 0, indirect: false, targets: BOTH },
   },
 }
 

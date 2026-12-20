@@ -1,8 +1,11 @@
 import { fill } from '../i18n/format'
 import { useI18n } from '../i18n/language'
+import type { ReplayRecord } from '../shared/replay'
+import { AudioControls } from './AudioControls'
 import { JoinForm } from './JoinForm'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { NameField } from './NameField'
+import { ReplayList } from './ReplayList'
 
 interface HomeScreenProps {
   name: string
@@ -12,9 +15,23 @@ interface HomeScreenProps {
   onCreate(): void
   onJoin(input: string): void
   onResume(): void
+  replays?: ReplayRecord[]
+  onPlayReplay?(record: ReplayRecord): void
+  onDeleteReplay?(id: string): void
 }
 
-export const HomeScreen = ({ name, invalidJoin, resumable, onNameChange, onCreate, onJoin, onResume }: HomeScreenProps) => {
+export const HomeScreen = ({
+  name,
+  invalidJoin,
+  resumable,
+  onNameChange,
+  onCreate,
+  onJoin,
+  onResume,
+  replays = [],
+  onPlayReplay,
+  onDeleteReplay,
+}: HomeScreenProps) => {
   const { t } = useI18n()
   return (
     <main className="home">
@@ -38,6 +55,8 @@ export const HomeScreen = ({ name, invalidJoin, resumable, onNameChange, onCreat
         )}
         <JoinForm invalid={invalidJoin} onJoin={onJoin} />
         <p className="hint">{t.home.qrHint}</p>
+        <ReplayList replays={replays} onPlay={(record) => onPlayReplay?.(record)} onDelete={(id) => onDeleteReplay?.(id)} />
+        <AudioControls />
       </section>
     </main>
   )

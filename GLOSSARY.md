@@ -150,3 +150,13 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 4. **Illusionnistes** : illusions.
 5. **Fouisseurs** : mouvement souterrain et embuscade.
 6. **Essaim** : unités nombreuses, bon marché, régénération.
+
+**Capacité active** : Capacité signature déclenchée par un Ordre, aux Paliers 2 et 3. Coûte du Cristal, puis se recharge ; cible une Case ou une unité.
+
+**Recharge** : Délai, en Ticks, avant qu'une Capacité active puisse être relancée.
+
+**Détecteur** : Unité ou bâtiment qui révèle les unités enterrées et dissipe les Illusions dans sa portée de détection.
+
+**Embuscade** : Bonus de dégâts du premier tir d'un Fouisseur qui vient de surgir.
+
+**Replay de référence** : Replay versionné dans le dépôt, rejoué en CI avec comparaison du hash final pour détecter toute dérive de la simulation.

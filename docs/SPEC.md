@@ -52,16 +52,39 @@ Chaque Camp extrait du Minerai et du Cristal sur des Gisements finis pour faire 
 
 Socle commun + une ou plusieurs Capacités signature par Faction : une passive dès le départ, une active au Palier 2, une au Palier 3 (coût en Cristal, recharge, ciblées sur une Case ou une unité). 1-2 unités uniques et 1 bâtiment spécial par Faction.
 
-1. **Aériens** : attaque en vol.
-2. **Artilleurs** : artillerie lourde.
-3. **Gardiens** : boucliers.
-4. **Illusionnistes** : illusions.
-5. **Fouisseurs** : mouvement souterrain, embuscade.
-6. **Essaim** : unités nombreuses et bon marché, régénération.
+| Faction | Passive | Palier 2 | Palier 3 | Unités uniques | Bâtiment spécial |
+| --- | --- | --- | --- | --- | --- |
+| Aériens | Haute altitude : +33 % de vitesse aérienne | Frappe aérienne (zone r1, énergie, sol + air, 40 Cristal, 30 s) | Vent porteur (célérité r3, 10 s, 60 Cristal, 45 s) | Chasseur d'assaut, Forteresse volante (Couche air) | Piste d'envol |
+| Artilleurs | Tube allongé : +1 de portée indirecte | Barrage (zone r2, explosif, 50 Cristal, 35 s) | Frappe orbitale (zone r2, 160, 100 Cristal, 70 s) | Obusier, Canon électrique | Atelier de siège |
+| Gardiens | Bouclier de zone | Surcharge de bouclier (r3, +100, 40 Cristal, 35 s) | Rempart (r4, +300, 80 Cristal, 60 s) | Veilleur (Palier 2) | Générateur de bouclier |
+| Illusionnistes | Mirage : Illusions 50 % plus longues | Image miroir (cible une unité, 2 copies, 30 Cristal, 25 s) | Légion fantôme (Case, 5 Illusions armées d'un tir, 70 Cristal, 50 s) | Mystificateur, Fantôme (détecteur) | Flèche de mirage (détecteur) |
+| Fouisseurs | Embuscade : +50 % de dégâts au surgissement | Secousse (zone r2, cinétique, 40 Cristal, 30 s) | Séisme (zone r3, 90, 90 Cristal, 60 s) | Fouisseur, Dévoreur (Couche souterraine) | Terrier |
+| Essaim | Régénération : 1 PV tous les 10 Ticks | Couvée (4 Essaimeurs, 30 Cristal, 30 s) | Mue (soin r3 +80, 60 Cristal, 45 s) | Essaimeur, Cracheur | Ruche (+12 population) |
+
+Toutes les valeurs vivent dans `src/content/abilities.ts`, `units.ts` et `buildings.ts` ; l'équilibrage est approximatif et se règle dans ces tables.
+
+Règles précisées au jalon 5 :
+- **Capacités actives** : Ordre `ability` journalisé (emplacement, Case ou unité cible) ; refus `on-cooldown` ou `insufficient-resources` ; recharge visible dans le panneau de sélection. Touches 1 et 2.
+- **Couche souterraine** : un Fouisseur enterré (Ordre `burrow`, touche B) occupe sa propre carte de Réservations, est invisible, non ciblable et ne tire pas. Détecté par toute unité ou tout bâtiment à 1 Case ou par un détecteur à portée. Il surgit seul quand un ennemi visible entre dans sa portée d'embuscade ; son premier tir après le surgissement reçoit le bonus d'embuscade.
+- **Illusions** : 1 PV, 0 dégât, ~30 s, hors population. Un rival les voit comme de vraies unités (`snapshotFor` masque la nature de l'Illusion) ; le premier coup ou un détecteur proche les dissipe.
+- **Filtrage** : `snapshotFor` retire les unités enterrées non détectées par le Camp spectateur et met à zéro les recharges des rivaux.
 
 ## Bots
 
 Règles identiques à celles du joueur (pas de triche), 3 difficultés réglées par paramètres (vitesse d'expansion, agressivité, précision du micro). Comportement par priorités économie → armée → attaque, avec un script de composition d'armée par Faction. Un Camp absent depuis plus de 60 s passe sous Bot.
+
+Les Bots utilisent leurs Capacités actives (seuil de cibles et patience selon la difficulté), enterrent les Fouisseurs et bâtissent le bâtiment spécial de leur Faction. Jusqu'à 5 Bots par partie. Ils ne lisent que leur vue (`BotView`), jamais l'état complet.
+
+## Corps célestes
+
+| Corps | Biome dominant | Secondaires | Danger |
+| --- | --- | --- | --- |
+| Lune de Cendre | Régolithe | Éboulis, Poussière | Orage électrique |
+| Dunes de Braise | Poussière | Éboulis, Régolithe | Vague de chaleur |
+| Lune Glaciaire | Régolithe (palette glacée) | Poussière, Éboulis | Pluie de météores |
+| Monde Toxique | Éboulis | Poussière, Régolithe | Radiation |
+
+Chacun porte sa palette, son fond et sa définition de Danger dans `src/content/celestialBodies.ts`. Choix et Aperçu dans le Lobby ; les Durées de partie s'appliquent à chacun.
 
 ## Multijoueur et lobby
 
@@ -95,7 +118,13 @@ HUD en React superposé au canvas, en HTML/CSS.
 
 ## Son et replays
 
-Effets sonores minimaux (tir, explosion, alerte) via Howler ; musique en v2. **Replay** (Seed + Ordres) en v1 ; sauvegarde de partie en cours en v2 (hors Sauvegarde locale de l'Hôte).
+Effets sonores (tir, explosion, alerte, construction, production terminée, capacité) via Howler, sans musique (v2). Les sons sont synthétisés au démarrage, sans fichier : voir `docs/SOUNDS.md`. Volume et sourdine sont des préférences locales.
+
+**Replay** : à la fin d'une partie l'Hôte enregistre Seed, Corps céleste, Camps et Ordres (`ReplayRecord`) dans IndexedDB (20 derniers), listés sur la Home. La lecture rejoue la simulation à x1, x2 ou x4, caméra libre, minimap incluse, et compare le hash final à celui enregistré (message d'intégrité). Les Invités n'enregistrent pas. Des Replays de référence (`src/sim/fixtures/replays`, 4 parties couvrant les 6 Factions et les 4 Corps) sont rejoués en CI et leur hash final comparé ; `npm run replays:update` les régénère après un changement volontaire de règles. Sauvegarde de partie en cours en v2.
+
+## Performance
+
+Mesure (sim seule, Node, 6 Bots difficiles, 40 min, ~100 unités vivantes au pic) : moyenne 1,0-2,6 ms/Tick, p95 2,4-9,1 ms, p99 ≤ 11 ms, pire Tick 17 ms. Le budget de 8 ms/Tick est tenu en moyenne mais dépassé sur de rares Ticks (p95 d'une graine). Avant correction le pathfinding sur des buts inatteignables dominait (p95 24 ms) : la recherche A* est maintenant bornée à 700 expansions. Terrain en un seul maillage fusionné et unités en `InstancedMesh` ; le rendu n'a pas été chronométré hors navigateur et reste à vérifier sur machine cible.
 
 ## Jalons
 

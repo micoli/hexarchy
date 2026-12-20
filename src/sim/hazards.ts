@@ -8,6 +8,7 @@ export const applyHazards = (world: World) => {
   for (const plan of world.hazards) {
     if (world.tick < plan.startTick || world.tick >= plan.endTick) continue
     for (const entity of [...world.units, ...world.buildings]) {
+      if ('burrowed' in entity && entity.burrowed) continue
       if (hexDistance(entity.tile, plan.tile) > plan.radius) continue
       entity.hp -= plan.damagePerTick
       entity.lastHitBy = ENVIRONMENT
@@ -22,6 +23,7 @@ export const hazardSnapshots = (world: World): HazardSnapshot[] =>
       const active = world.tick >= plan.startTick
       return {
         id: plan.id,
+        kind: plan.kind,
         tile: plan.tile,
         radius: plan.radius,
         phase: active ? 'active' : 'alert',

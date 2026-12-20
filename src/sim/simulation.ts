@@ -7,9 +7,11 @@ import { encodeBits } from '../shared/bits'
 import type { HexMap } from '../shared/hexMap'
 import type { Order, SimEvent, TimedOrder } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
+import { applyRegeneration, updateIllusions } from './abilities'
 import { thinkBot } from './bot'
 import { createBotView } from './botView'
 import { regenerateShields, removeDestroyed, stepUnitCombat } from './combat'
+import { isDetectedBy } from './detection'
 import { updateTask } from './economy'
 import { createHasher, hashMapTerrain } from './hash'
 import { applyHazards, hazardSnapshots } from './hazards'
@@ -20,7 +22,7 @@ import { updateResearch } from './research'
 import { type CampSetup, createWorldState } from './setup'
 import { checkOutcome, updateEliminations } from './victory'
 import { updateVision } from './vision'
-import { eliteCountOf, populationCapOf, populationOf, type World } from './world'
+import { eliteCountOf, isIllusion, populationCapOf, populationOf, type UnitState, type World } from './world'
 import type { GeneratedWorld } from './worldGenerator'
 
 export interface SimulationConfig {
@@ -72,6 +74,7 @@ export const createSimulation = ({ world: generated, preset, camps }: Simulation
 export const stepWorld = (world: World, orders: readonly { order: Order; camp: number }[]) => {
   world.tick += 1
   world.shots = []
+  world.blasts = []
   for (const { order, camp } of orders) applyOrder(world, order, camp)
   runBots(world)
   for (const unit of world.units) {
@@ -81,6 +84,8 @@ export const stepWorld = (world: World, orders: readonly { order: Order; camp: n
   }
   applyHazards(world)
   removeDestroyed(world)
+  updateIllusions(world)
+  applyRegeneration(world)
   regenerateShields(world)
   for (const building of world.buildings) updateProduction(world, building)
   updateResearch(world)
@@ -98,6 +103,9 @@ const runBots = (world: World) => {
   }
 }
 
+const detectors = (world: World, unit: UnitState) =>
+  world.camps.filter((camp) => camp.id !== unit.camp && isDetectedBy(world, unit, camp.id)).map((camp) => camp.id)
+
 export const takeSnapshot = (world: World): Snapshot => ({
   tick: world.tick,
   camps: world.camps.map((camp) => ({
@@ -107,6 +115,7 @@ export const takeSnapshot = (world: World): Snapshot => ({
     eliteCount: eliteCountOf(world, camp.id),
     researchTier: camp.research?.tier ?? 0,
     researchProgress: camp.research?.progress ?? 0,
+    abilityCooldowns: camp.abilityReadyAt.map((readyAt) => Math.max(0, readyAt - world.tick)),
     ore: camp.ore,
     crystal: camp.crystal,
     tier: camp.tier,
@@ -125,6 +134,9 @@ export const takeSnapshot = (world: World): Snapshot => ({
     hp: unit.hp,
     shield: unit.shield,
     stance: unit.stance,
+    burrowed: unit.burrowed,
+    illusion: isIllusion(unit),
+    detectedBy: unit.burrowed ? detectors(world, unit) : [],
   })),
   buildings: world.buildings.map((building) => ({
     id: building.id,
@@ -142,6 +154,7 @@ export const takeSnapshot = (world: World): Snapshot => ({
   deposits: world.deposits.map((deposit) => ({ id: deposit.id, tile: deposit.tile, resource: deposit.resource, amount: deposit.amount })),
   fog: world.vision.map((vision) => ({ visible: encodeBits(vision.visible), explored: encodeBits(vision.explored) })),
   shots: world.shots,
+  blasts: world.blasts,
   hazards: hazardSnapshots(world),
   outcome: world.outcome,
 })
@@ -165,6 +178,7 @@ const hashWorld = (world: World, mapHash: number) => {
     hasher.int(camp.crystal)
     hasher.int(camp.tier)
     hasher.int(camp.eliminated ? 1 : 0)
+    for (const readyAt of camp.abilityReadyAt) hasher.int(readyAt)
     hasher.int(camp.crystalMined)
     hasher.int(camp.kills)
     hasher.int(camp.research ? camp.research.tier * 10000 + camp.research.progress : 0)
@@ -173,6 +187,7 @@ const hashWorld = (world: World, mapHash: number) => {
     if (bot) {
       hasher.int(bot.scriptIndex)
       hasher.int(bot.attacking ? 1 : 0)
+      hasher.int(bot.abilityHoldUntil)
       for (const memory of bot.enemyBuildings) hasher.int(memory.id)
     }
   }
@@ -203,6 +218,10 @@ const hashWorld = (world: World, mapHash: number) => {
     hasher.int(unit.hp)
     hasher.int(unit.shield)
     hasher.int(unit.cooldown)
+    hasher.int(unit.burrowed ? 1 : 0)
+    hasher.int(unit.ambushUntil)
+    hasher.int(unit.illusionUntil)
+    hasher.int(unit.hasteUntil)
     hasher.int(STANCE_CODE[unit.stance])
     hasher.int(ORDER_CODE[unit.order.kind])
     if (unit.order.kind === 'amove') tile(unit.order.goal)

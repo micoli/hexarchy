@@ -1,6 +1,7 @@
 import { UNITS } from '../content/units'
 import { type Axial, hexDistance } from '../shared/hex'
 import type { Order } from '../shared/orders'
+import { applyAbility, applyBurrow } from './abilities'
 import { initialBotState } from './bot'
 import { applyBuild } from './construction'
 import { startGathering } from './economy'
@@ -9,7 +10,7 @@ import { nearestPassableTiles } from './pathfinding'
 import { applyProduce, applyRally } from './production'
 import { applyResearch } from './research'
 import { isVisibleTo } from './vision'
-import { findBuilding, findDeposit, findTarget, findUnit, isAir, reject, type UnitState, type World } from './world'
+import { findBuilding, findDeposit, findTarget, findUnit, isAir, reject, reservationsFor, type UnitState, type World } from './world'
 
 const orderedUnits = (world: World, ids: readonly number[]) =>
   [...new Set(ids)]
@@ -25,7 +26,7 @@ const clearCombat = (unit: UnitState) => {
 const spreadOver = (world: World, units: UnitState[], destination: Axial, arrive: (unit: UnitState) => void) => {
   const ids = new Set(units.map((unit) => unit.id))
   const air = units[0] !== undefined && isAir(units[0])
-  const reservations = air ? world.airReserved : world.reserved
+  const reservations = units[0] ? reservationsFor(world, units[0]) : world.reserved
   const heldByOthers = (index: number) => {
     if (!air && world.obstacles.has(index)) return true
     const holder = reservations.get(index)
@@ -46,16 +47,17 @@ const spreadOver = (world: World, units: UnitState[], destination: Axial, arrive
   }
 }
 
+// Units that share a Réservation de Case layer move to their destination together.
+const byLayer = (units: UnitState[]) => [
+  units.filter((unit) => !isAir(unit) && !unit.burrowed),
+  units.filter(isAir),
+  units.filter((unit) => unit.burrowed),
+]
+
 const applyMove = (world: World, order: Extract<Order, { kind: 'move' }>) => {
   const units = orderedUnits(world, order.unitIds)
   if (units.length === 0) return reject(world, 'invalid')
-  spreadOver(
-    world,
-    units.filter((unit) => !isAir(unit)),
-    order.target,
-    () => {},
-  )
-  spreadOver(world, units.filter(isAir), order.target, () => {})
+  for (const group of byLayer(units)) spreadOver(world, group, order.target, () => {})
 }
 
 const applyAttackMove = (world: World, order: Extract<Order, { kind: 'amove' }>) => {
@@ -64,13 +66,7 @@ const applyAttackMove = (world: World, order: Extract<Order, { kind: 'amove' }>)
   const march = (unit: UnitState) => {
     if (unit.goal) unit.order = { kind: 'amove', goal: unit.goal }
   }
-  spreadOver(
-    world,
-    units.filter((unit) => !isAir(unit)),
-    order.target,
-    march,
-  )
-  spreadOver(world, units.filter(isAir), order.target, march)
+  for (const group of byLayer(units)) spreadOver(world, group, order.target, march)
 }
 
 const applyAttack = (world: World, order: Extract<Order, { kind: 'attack' }>) => {
@@ -121,7 +117,7 @@ const applyCollect = (world: World, order: Extract<Order, { kind: 'collect' }>) 
 }
 
 const ownsSubjects = (world: World, order: Order, camp: number) => {
-  if (order.kind === 'research' || order.kind === 'control') return true
+  if (order.kind === 'research' || order.kind === 'control' || order.kind === 'ability') return true
   if (order.kind === 'produce' || order.kind === 'rally') return findBuilding(world, order.buildingId)?.camp === camp
   if (order.kind === 'build') return findUnit(world, order.unitId)?.camp === camp
   return order.unitIds.every((id) => findUnit(world, id)?.camp === camp)
@@ -132,6 +128,8 @@ export const applyOrder = (world: World, order: Order, camp: number) => {
   if (world.camps[camp]?.eliminated || !ownsSubjects(world, order, camp)) return reject(world, 'invalid')
   if (order.kind === 'control') return applyControl(world, camp, order.bot)
   if (order.kind === 'research') return applyResearch(world, camp)
+  if (order.kind === 'ability') return applyAbility(world, camp, order)
+  if (order.kind === 'burrow') return applyBurrow(world, order)
   if (order.kind === 'attack') return applyAttack(world, order)
   if (order.kind === 'amove') return applyAttackMove(world, order)
   if (order.kind === 'stop') return applyStop(world, order)

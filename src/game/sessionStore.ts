@@ -26,6 +26,10 @@ export const useSessionStore = create<SessionStoreState>(() => EMPTY)
 
 const frameListeners = new Set<(frame: LiveFrame) => void>()
 
+export const emitFrame = (frame: LiveFrame) => {
+  for (const listener of frameListeners) listener(frame)
+}
+
 export const subscribeFrames = (listener: (frame: LiveFrame) => void) => {
   frameListeners.add(listener)
   return () => void frameListeners.delete(listener)

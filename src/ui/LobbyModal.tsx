@@ -40,7 +40,7 @@ export const LobbyModal = ({ room, selfId, code, actions, onInvite, onLeave }: L
             <LobbyPlayersTab players={room.players} selfId={selfId} maxCamps={room.settings.maxCamps} actions={actions} />
           )}
           {tab === 'game' && <LobbyGameTab settings={room.settings} editable={isHost} onConfigure={actions.onConfigure} />}
-          {tab === 'preview' && <LobbyPreviewTab />}
+          {tab === 'preview' && <LobbyPreviewTab bodyId={room.settings.bodyId} />}
         </div>
         <footer className="lobby-foot">
           <button className="chip" onClick={onInvite}>

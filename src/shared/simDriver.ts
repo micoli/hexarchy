@@ -9,6 +9,8 @@ export interface SimFrame {
   events: SimEvent[]
   // Orders applied since the previous frame, with the Tick at which each one took effect.
   applied: TimedOrder[]
+  // State hash after this Tick, for Replay integrity.
+  hash: number
 }
 
 export interface SimStart {

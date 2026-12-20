@@ -1,11 +1,13 @@
 import { createTrysteroTransport, loadSavedGame } from '@micoli/p2p-game'
 import { createWorkerDriver } from '../game/workerDriver'
+import type { ReplayRecord } from '../shared/replay'
 import type { SimDriverFactory } from '../shared/simDriver'
 import { generateGameCode, generateToken } from './codes'
 import { GuestSession } from './guestSession'
 import { HOST_ID, HostMatch } from './hostMatch'
 import { HostSession } from './hostSession'
 import type { GameProtocol } from './protocol'
+import { replays } from './replayStore'
 import type { NetSession, SavedGame, SavedGameStore, Transport } from './session'
 import { lastHostedCode, rememberActiveGame, rememberHostedCode, savedGames, tokenFor } from './storage'
 
@@ -25,6 +27,7 @@ export interface NetEnvironment {
   now: () => number
   randomSeed: () => number
   store: SavedGameStore
+  saveReplay?: (record: ReplayRecord) => void
 }
 
 // A Worker timer keeps firing when the Hôte tab is in the background, unlike a main thread interval.
@@ -46,6 +49,7 @@ export const browserEnvironment = (): NetEnvironment => ({
   now: () => Date.now(),
   randomSeed: () => Math.floor(Math.random() * 2 ** 32),
   store: savedGames,
+  saveReplay: (record) => void replays.save(record),
 })
 
 const hostWith = (env: NetEnvironment, code: string, match: HostMatch, hostToken: string, resumed?: SavedGame): Connection => {
@@ -66,12 +70,18 @@ const hostWith = (env: NetEnvironment, code: string, match: HostMatch, hostToken
 
 export const hostGame = (name: string, env: NetEnvironment = browserEnvironment()): Connection => {
   const code = generateGameCode()
-  const match = HostMatch.create({ createDriver: env.createDriver, now: env.now, randomSeed: env.randomSeed }, name)
+  const match = HostMatch.create(
+    { createDriver: env.createDriver, now: env.now, randomSeed: env.randomSeed, onReplay: env.saveReplay },
+    name,
+  )
   return hostWith(env, code, match, generateToken())
 }
 
 export const resumeGame = (code: string, saved: SavedGame, env: NetEnvironment = browserEnvironment()): Connection => {
-  const match = HostMatch.restore({ createDriver: env.createDriver, now: env.now, randomSeed: env.randomSeed }, saved.replica.game)
+  const match = HostMatch.restore(
+    { createDriver: env.createDriver, now: env.now, randomSeed: env.randomSeed, onReplay: env.saveReplay },
+    saved.replica.game,
+  )
   const hostToken = saved.replica.seats.find(([, seat]) => seat.id === HOST_ID)?.[0] ?? generateToken()
   return hostWith(env, code, match, hostToken, saved)
 }

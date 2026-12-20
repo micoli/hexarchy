@@ -26,16 +26,17 @@ import {
 } from 'three'
 import { BUILDINGS, type BuildingId } from '../content/buildings'
 import { CAMP_COLORS } from '../content/campColors'
+import { CELESTIAL_BODIES } from '../content/celestialBodies'
 import { UNITS, type UnitId } from '../content/units'
 import { type Axial, axialToWorld, worldToAxial } from '../shared/hex'
 import { type HexMap, mapCenter, tileIndex } from '../shared/hexMap'
-import type { HazardSnapshot, Snapshot } from '../shared/snapshot'
+import { type HazardSnapshot, INITIAL_SNAPSHOT, type Snapshot } from '../shared/snapshot'
 import { buildFogMesh, setFogLevels } from './fogMesh'
 import { lerp, unitTilePosition } from './interpolation'
 import { createIsoCamera, type IsoCamera } from './isoCamera'
-import { buildTerrainMesh, tileHeight } from './terrainMesh'
+import { buildTerrainMesh, type TerrainPalette, tileHeight } from './terrainMesh'
 
-const MAX_INSTANCES = 512
+const MAX_INSTANCES = 1024
 const UNIT_RADIUS = 0.38
 const UNIT_HEIGHT = 0.8
 const PICK_RADIUS = 0.55
@@ -59,6 +60,13 @@ const HAZARD_ALERT_COLOR = 0xffb347
 const HAZARD_ACTIVE_COLOR = 0xff6a2b
 const HEX_WIDTH = Math.sqrt(3)
 const MAX_HAZARDS = 4
+const MAX_BLASTS = 16
+const BLAST_MS = 600
+const BLAST_COLORS = { damage: 0xff6a2b, shield: 0x4d8dff, heal: 0x7bed9f, haste: 0xffffff, illusion: 0xc77dff, spawn: 0xb48cff }
+const BURIED_FLATTEN = 0.25
+const ILLUSION_TINT = 0.55
+const GHOST_BASE_RADIUS = 0.9
+const WHITE = new Color(0xffffff)
 
 const UNIT_LOOK: Record<UnitId, { radius: number; height: number }> = {
   worker: { radius: 0.7, height: 0.75 },
@@ -68,6 +76,16 @@ const UNIT_LOOK: Record<UnitId, { radius: number; height: number }> = {
   drone: { radius: 0.6, height: 0.5 },
   titan: { radius: 1.5, height: 1.9 },
   warden: { radius: 1.1, height: 1.35 },
+  gunship: { radius: 1, height: 0.55 },
+  skyfortress: { radius: 1.7, height: 0.8 },
+  howitzer: { radius: 1.2, height: 0.9 },
+  railgun: { radius: 1.2, height: 1.5 },
+  trickster: { radius: 0.8, height: 1.2 },
+  phantom: { radius: 1.1, height: 1.7 },
+  burrower: { radius: 1, height: 0.9 },
+  devourer: { radius: 1.5, height: 1.4 },
+  swarmling: { radius: 0.55, height: 0.55 },
+  spitter: { radius: 0.75, height: 0.9 },
 }
 
 const BUILDING_LOOK: Record<BuildingId, { radius: number; height: number }> = {
@@ -76,6 +94,11 @@ const BUILDING_LOOK: Record<BuildingId, { radius: number; height: number }> = {
   barracks: { radius: 0.9, height: 0.7 },
   generator: { radius: 0.6, height: 1.25 },
   shieldGenerator: { radius: 0.7, height: 1.1 },
+  airfield: { radius: 1, height: 0.5 },
+  siegeWorks: { radius: 1, height: 0.9 },
+  mirageSpire: { radius: 0.5, height: 1.9 },
+  burrowDen: { radius: 1, height: 0.45 },
+  hive: { radius: 0.95, height: 1.1 },
 }
 
 export interface RenderSelection {
@@ -91,7 +114,8 @@ export interface GameRenderer {
   setCampColors(colorIndexes: readonly number[]): void
   setPings(tiles: readonly Axial[]): void
   setSelection(selection: RenderSelection): void
-  setGhost(tile: Axial | null): void
+  // `radius` in Cases previews the reach of an active Capacité; without it the ghost marks a building site.
+  setGhost(tile: Axial | null, radius?: number): void
   pickTile(clientX: number, clientY: number): Axial | null
   pickUnit(clientX: number, clientY: number): number | null
   pickUnitsInRect(x0: number, y0: number, x1: number, y1: number): number[]
@@ -107,17 +131,22 @@ const flatRing = (inner: number, outer: number) => {
   return geometry
 }
 
-export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): GameRenderer => {
+export interface WorldLook {
+  palette?: TerrainPalette
+  background?: number
+}
+
+export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look: WorldLook = {}): GameRenderer => {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   const scene = new Scene()
-  scene.background = new Color(BACKGROUND)
+  scene.background = new Color(look.background ?? BACKGROUND)
   scene.add(new AmbientLight(0xa8c4ff, 1.4))
   const sun = new DirectionalLight(0xffffff, 1.6)
   sun.position.set(-30, 60, 20)
   scene.add(sun)
 
-  const terrain = buildTerrainMesh(map)
+  const terrain = buildTerrainMesh(map, look.palette)
   scene.add(terrain)
   const fog = buildFogMesh(map)
   scene.add(fog.mesh)
@@ -169,6 +198,14 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   }
   let hazards: readonly HazardSnapshot[] = []
 
+  const blastRings: Mesh[] = []
+  for (let i = 0; i < MAX_BLASTS; i++) {
+    const ring = new Mesh(flatRing(0.9, 1), new MeshBasicMaterial({ transparent: true, depthWrite: false }))
+    ring.visible = false
+    scene.add(ring)
+    blastRings.push(ring)
+  }
+
   const pingMesh = instanced(flatRing(0.55, 0.7), new MeshBasicMaterial({ color: PING_COLOR }))
   let pingTiles: readonly Axial[] = []
 
@@ -198,7 +235,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   let barCount = 0
   const color = new Color()
 
-  let snapshot: Snapshot = { tick: 0, camps: [], units: [], buildings: [], deposits: [], fog: [], shots: [], hazards: [], outcome: null }
+  let snapshot: Snapshot = INITIAL_SNAPSHOT
   let receivedAt = performance.now()
   let tickDuration = 100
   let selectedUnits = new Set<number>()
@@ -283,7 +320,8 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       const { x, z } = axialToWorld(hazard.tile)
       const radius = (hazard.radius + 0.5) * HEX_WIDTH
       const active = hazard.phase === 'active'
-      const hue = active ? HAZARD_ACTIVE_COLOR : HAZARD_ALERT_COLOR
+      const hue =
+        CELESTIAL_BODIES.find((body) => body.hazard.id === hazard.kind)?.hazard.color ?? (active ? HAZARD_ACTIVE_COLOR : HAZARD_ALERT_COLOR)
       ;(fill.material as MeshBasicMaterial).color.setHex(hue)
       ;(ring.material as MeshBasicMaterial).color.setHex(hue)
       fill.visible = active
@@ -294,6 +332,21 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       ring.position.set(x, y + 0.01, z)
       fill.scale.setScalar(radius)
       ring.scale.setScalar(radius)
+    })
+  }
+
+  const updateBlasts = (now: number) => {
+    const age = (now - receivedAt) / BLAST_MS
+    blastRings.forEach((ring, i) => {
+      const blast = age < 1 ? snapshot.blasts[i] : undefined
+      ring.visible = blast !== undefined
+      if (!blast) return
+      const { x, z } = axialToWorld(blast.tile)
+      ring.position.set(x, groundAt(blast.tile) + 0.1, z)
+      ring.scale.setScalar((blast.radius + 0.5) * HEX_WIDTH * (0.4 + 0.6 * age))
+      const material = ring.material as MeshBasicMaterial
+      material.color.setHex(BLAST_COLORS[blast.kind])
+      material.opacity = 1 - age
     })
   }
 
@@ -312,8 +365,11 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       unitPositions[i * 3] = x
       unitPositions[i * 3 + 1] = y
       unitPositions[i * 3 + 2] = z
-      place(unitMesh, i, x, y, z, look.radius, look.height, look.radius)
-      unitMesh.setColorAt(i, color.setHex(campColor(unit.camp)))
+      const flatten = unit.burrowed ? BURIED_FLATTEN : 1
+      place(unitMesh, i, x, ground + (UNIT_HEIGHT * look.height * flatten) / 2, z, look.radius, look.height * flatten, look.radius)
+      color.setHex(campColor(unit.camp))
+      if (unit.illusion) color.lerp(WHITE, ILLUSION_TINT)
+      unitMesh.setColorAt(i, color)
       const def = UNITS[unit.kind]
       drawBars(
         x,
@@ -394,6 +450,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     finish(barFillMesh, barCount)
     updateShots(now)
     updateHazards(now)
+    updateBlasts(now)
     updateDeposits()
     updateMarker(now)
     updatePings(now)
@@ -432,9 +489,10 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       selectedUnits = new Set(units)
       selectedBuilding = buildingId
     },
-    setGhost: (tile) => {
+    setGhost: (tile, radius) => {
       ghost.visible = tile !== null
       if (!tile) return
+      ghost.scale.setScalar(radius === undefined ? 1 : ((radius + 0.5) * HEX_WIDTH) / GHOST_BASE_RADIUS)
       const { x, z } = axialToWorld(tile)
       ghost.position.set(x, groundAt(tile) + 0.06, z)
     },

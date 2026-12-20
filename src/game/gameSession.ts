@@ -1,6 +1,11 @@
+import { playSound } from '../audio/player'
+import { soundEventsBetween } from '../audio/soundEvents'
+import { ABILITIES, type AbilityId } from '../content/abilities'
 import { BUILDINGS, type BuildingId } from '../content/buildings'
 import { CAMP_COLORS } from '../content/campColors'
+import { findCelestialBody } from '../content/celestialBodies'
 import type { Stance } from '../content/combat'
+import { activeAbilitiesOf } from '../content/factions'
 import type { UnitId } from '../content/units'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
 import { decodeBits } from '../shared/bits'
@@ -30,6 +35,8 @@ export interface GameSession {
   stop(): void
   setStance(stance: Stance): void
   armAttackMove(): void
+  armAbility(slot: number): void
+  burrow(burrowed: boolean): void
   focus(tile: Axial): void
   applyRoom(room: RoomState): void
   dispose(): void
@@ -67,6 +74,9 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let dragStart: { x: number; y: number } | null = null
   let alertState: AlertState = INITIAL_ALERT_STATE
   let attackMoveArmed = false
+  let armedAbility: AbilityId | null = null
+  let previous: Snapshot | null = null
+  let announcedAlerts = 0
   let campColors: number[] = []
   let fogKey = ''
   let fogVisible: Uint8Array | null = null
@@ -88,7 +98,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const publishSelection = () => {
     const selectedUnits: SelectedUnit[] = latest.units
       .filter((unit) => selection.units.includes(unit.id))
-      .map(({ id, kind, hp, shield, stance }) => ({ id, kind, hp, shield, stance }))
+      .map(({ id, kind, hp, shield, stance, burrowed }) => ({ id, kind, hp, shield, stance, burrowed }))
     const selectedBuilding = latest.buildings.find((building) => building.id === selection.buildingId) ?? null
     useHudStore.setState({ selectedUnits, selectedBuilding })
   }
@@ -134,10 +144,13 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
 
   const publishStats = (notice: SimEvent | undefined) => {
     alertState = nextAlertState(alertState, latest, getCamp())
+    const alerts = currentAlerts(alertState, latest, isWatching())
+    if (alerts.length > announcedAlerts) playSound('alert')
+    announcedAlerts = alerts.length
     const state: Partial<ReturnType<typeof useHudStore.getState>> = {
       tick: latest.tick,
       camp: latest.camps[getCamp() ?? -1] ?? null,
-      alerts: currentAlerts(alertState, latest, isWatching()),
+      alerts,
       minimap: minimapOf(latest),
       outcome: latest.outcome,
     }
@@ -160,6 +173,43 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const builder = selectedWorker ?? nearestWorker(tile)
     if (builder) sendOrder({ kind: 'build', unitId: builder.id, building: placing, tile })
     setPlacing(null)
+  }
+
+  const setArmedAbility = (ability: AbilityId | null) => {
+    armedAbility = ability
+    if (!ability) renderer?.setGhost(null)
+    useHudStore.setState({ armedAbility: ability })
+  }
+
+  const armAbility = (slot: number) => {
+    const camp = latest.camps[getCamp() ?? -1]
+    const id = camp ? activeAbilitiesOf(camp.factionId)[slot] : undefined
+    if (!id || isWatching()) return
+    setArmedAbility(armedAbility === id ? null : id)
+  }
+
+  const castAt = (event: PointerEvent) => {
+    const ability = armedAbility
+    if (!ability || !renderer) return
+    setArmedAbility(null)
+    if (ABILITIES[ability].target === 'unit') {
+      const unitId = renderer.pickUnit(event.clientX, event.clientY)
+      if (unitId !== null && ownUnits().some((unit) => unit.id === unitId)) sendOrder({ kind: 'ability', ability, unitId })
+      return
+    }
+    const tile = renderer.pickTile(event.clientX, event.clientY)
+    if (!tile) return
+    renderer.showMarker(tile)
+    sendOrder({ kind: 'ability', ability, tile })
+  }
+
+  const burrowSelection = (burrowed: boolean) => {
+    if (selection.units.length > 0 && getCamp() !== null) sendOrder({ kind: 'burrow', unitIds: selection.units, burrowed })
+  }
+
+  const toggleBurrow = () => {
+    const mine = latest.units.filter((unit) => selection.units.includes(unit.id))
+    if (mine.length > 0) burrowSelection(!mine.every((unit) => unit.burrowed))
   }
 
   const setAttackMoveArmed = (armed: boolean) => {
@@ -211,6 +261,10 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
 
   const onPointerMove = (event: PointerEvent) => {
     if (placing) renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY))
+    if (armedAbility) {
+      const effect = ABILITIES[armedAbility].effect
+      renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY), effect && 'radius' in effect ? effect.radius : 1)
+    }
     if (!dragStart || !isDrag(event) || placing) return
     const bounds = canvas.getBoundingClientRect()
     useHudStore.setState({
@@ -242,6 +296,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       if (tile) placeBuilding(tile)
       return
     }
+    if (armedAbility) return dragged ? undefined : castAt(event)
     if (attackMoveArmed && !dragged) {
       const tile = renderer.pickTile(event.clientX, event.clientY)
       setAttackMoveArmed(false)
@@ -261,6 +316,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     event.preventDefault()
     if (placing) return setPlacing(null)
     if (attackMoveArmed) return setAttackMoveArmed(false)
+    if (armedAbility) return setArmedAbility(null)
     if (!renderer || getCamp() === null) return
     const tile = renderer.pickTile(event.clientX, event.clientY)
     if (!tile) return
@@ -282,7 +338,10 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     if (event.code === 'Escape') {
       setPlacing(null)
       setAttackMoveArmed(false)
+      setArmedAbility(null)
     } else if (event.code === 'KeyF') armAttackMove()
+    else if (event.code === 'Digit1' || event.code === 'Digit2') armAbility(event.code === 'Digit1' ? 0 : 1)
+    else if (event.code === 'KeyB') toggleBurrow()
     else if (event.code === 'KeyX') stopSelection()
     else if (event.code === 'KeyG') toggleStance()
   }
@@ -296,7 +355,13 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     renderer.camera.focus(x, z)
   }
 
+  const playSounds = (game: Snapshot) => {
+    for (const sound of soundEventsBetween(previous, game, isWatching() ? null : getCamp())) playSound(sound)
+    previous = game
+  }
+
   const onFrame = ({ game, events, receivedAt }: LiveFrame) => {
+    playSounds(game)
     latest = game
     focusOwnHq()
     fogFor(game)
@@ -308,7 +373,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     publishStats(rejected)
   }
 
-  renderer = createGameRenderer(canvas, world.map)
+  const body = findCelestialBody(settings.bodyId)
+  renderer = createGameRenderer(canvas, world.map, { palette: body.palette, background: body.background })
   renderer.setSnapshot(options.preview, performance.now())
   renderer.start(TICK_DURATION_MS)
   cleanups.push(attachCameraInput(canvas, renderer.camera))
@@ -337,6 +403,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     stop: stopSelection,
     setStance: setSelectionStance,
     armAttackMove,
+    armAbility,
+    burrow: burrowSelection,
     focus: (tile) => {
       const { x, z } = axialToWorld(tile)
       renderer?.camera.focus(x, z)

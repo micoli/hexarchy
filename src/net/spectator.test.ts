@@ -59,7 +59,7 @@ describe('Spectateur, chat and Ping', () => {
       tick: snapshot.tick + 1,
       camps: snapshot.camps.map((camp) => (camp.id === 1 ? { ...camp, eliminated: true } : camp)),
     }
-    host.match.receiveFrame({ snapshot: eliminated, events: [], applied: [] })
+    host.match.receiveFrame({ snapshot: eliminated, events: [], applied: [], hash: 0 })
     net.step(3)
     guest.session.act({ kind: 'chat', text: 'gg' })
     net.step(3)

@@ -75,6 +75,8 @@ export const GameScreen = ({ connection, room }: GameScreenProps) => {
           onStop={() => sessionRef.current?.stop()}
           onStance={(stance) => sessionRef.current?.setStance(stance)}
           onAttackMove={() => sessionRef.current?.armAttackMove()}
+          onAbility={(slot) => sessionRef.current?.armAbility(slot)}
+          onBurrow={(burrowed) => sessionRef.current?.burrow(burrowed)}
           onFocus={(tile) => sessionRef.current?.focus(tile)}
         />
       )}

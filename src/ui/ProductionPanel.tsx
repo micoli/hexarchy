@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BUILDINGS } from '../content/buildings'
 import { RULES } from '../content/rules'
 import { MAX_TIER, RESEARCH } from '../content/tech'
@@ -13,9 +14,10 @@ interface ProductionPanelProps {
   camp: CampSnapshot
   onProduce(unit: UnitId): void
   onResearch?(): void
+  children?: ReactNode
 }
 
-export const ProductionPanel = ({ building, camp, onProduce, onResearch }: ProductionPanelProps) => {
+export const ProductionPanel = ({ building, camp, onProduce, onResearch, children }: ProductionPanelProps) => {
   const { t } = useI18n()
   const def = BUILDINGS[building.kind]
   const head = building.queue[0]
@@ -101,6 +103,7 @@ export const ProductionPanel = ({ building, camp, onProduce, onResearch }: Produ
           <p className="hint">{t.hud.production.rallyHint}</p>
         </>
       )}
+      {children}
     </section>
   )
 }

@@ -12,6 +12,10 @@ export interface BotProfile {
   barracksTarget: number
   attackArmySize: number
   researchTier3: boolean
+  // Enemies a Bot wants to catch in one active Capacité before firing it; skilled Bots settle for less.
+  abilityMinTargets: number
+  // Ticks a Bot waits before using the same Capacité again, on top of its recharge.
+  abilityPatience: number
 }
 
 export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
@@ -24,6 +28,8 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     barracksTarget: 1,
     attackArmySize: 14,
     researchTier3: false,
+    abilityMinTargets: 4,
+    abilityPatience: 200,
   },
   normal: {
     expansionSpeed: 2,
@@ -34,6 +40,8 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     barracksTarget: 2,
     attackArmySize: 10,
     researchTier3: true,
+    abilityMinTargets: 3,
+    abilityPatience: 80,
   },
   hard: {
     expansionSpeed: 3,
@@ -44,17 +52,41 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     barracksTarget: 3,
     attackArmySize: 7,
     researchTier3: true,
+    abilityMinTargets: 2,
+    abilityPatience: 0,
   },
 }
 
-const DEFAULT_SCRIPT: readonly UnitId[] = ['infantry', 'shooter', 'shooter', 'infantry', 'mortar', 'shooter']
+export interface ArmyScript {
+  // Production order of the Bot army; items locked by tier, Faction, building or the elite cap are skipped.
+  units: readonly UnitId[]
+  // Scales the army size at which the Bot attacks: a Swarm waits for a crowd, a Guardian for a few elites.
+  attackSizePercent: number
+}
 
-// Production order of the Bot army; items locked by tier, Faction or the elite cap are skipped.
-export const ARMY_SCRIPTS: Record<FactionId, readonly UnitId[]> = {
-  aerians: DEFAULT_SCRIPT,
-  artillerists: DEFAULT_SCRIPT,
-  guardians: ['infantry', 'shooter', 'warden', 'shooter', 'warden', 'infantry', 'mortar', 'warden', 'titan'],
-  illusionists: DEFAULT_SCRIPT,
-  burrowers: DEFAULT_SCRIPT,
-  swarm: DEFAULT_SCRIPT,
+export const ARMY_SCRIPTS: Record<FactionId, ArmyScript> = {
+  aerians: {
+    units: ['infantry', 'shooter', 'gunship', 'drone', 'gunship', 'shooter', 'skyfortress', 'gunship'],
+    attackSizePercent: 100,
+  },
+  artillerists: {
+    units: ['infantry', 'shooter', 'shooter', 'howitzer', 'infantry', 'howitzer', 'mortar', 'railgun', 'howitzer'],
+    attackSizePercent: 90,
+  },
+  guardians: {
+    units: ['infantry', 'shooter', 'warden', 'shooter', 'warden', 'infantry', 'mortar', 'warden', 'titan'],
+    attackSizePercent: 100,
+  },
+  illusionists: {
+    units: ['infantry', 'shooter', 'trickster', 'shooter', 'trickster', 'drone', 'trickster', 'phantom'],
+    attackSizePercent: 100,
+  },
+  burrowers: {
+    units: ['burrower', 'burrower', 'infantry', 'burrower', 'shooter', 'burrower', 'burrower', 'devourer'],
+    attackSizePercent: 90,
+  },
+  swarm: {
+    units: ['swarmling', 'swarmling', 'swarmling', 'spitter', 'swarmling', 'swarmling', 'swarmling', 'spitter'],
+    attackSizePercent: 200,
+  },
 }

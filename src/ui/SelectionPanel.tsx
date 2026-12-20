@@ -1,6 +1,9 @@
+import type { AbilityId } from '../content/abilities'
 import { UNITS, type UnitId } from '../content/units'
 import type { SelectedUnit } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
+import type { CampSnapshot } from '../shared/snapshot'
+import { AbilityBar } from './AbilityBar'
 import { StanceToggle } from './StanceToggle'
 import { StatGauge } from './StatGauge'
 
@@ -10,18 +13,33 @@ interface SelectionPanelProps {
   onStop?(): void
   onStance?(stance: 'aggressive' | 'defensive'): void
   onAttackMove?(): void
+  camp?: CampSnapshot | null
+  armedAbility?: AbilityId | null
+  onAbility?(slot: number): void
+  onBurrow?(burrowed: boolean): void
 }
 
 const total = (units: SelectedUnit[], pick: (def: (typeof UNITS)[UnitId]) => number) =>
   units.reduce((sum, unit) => sum + pick(UNITS[unit.kind]), 0)
 
-export const SelectionPanel = ({ units, attackMoveArmed = false, onStop, onStance, onAttackMove }: SelectionPanelProps) => {
+export const SelectionPanel = ({
+  units,
+  attackMoveArmed = false,
+  onStop,
+  onStance,
+  onAttackMove,
+  camp = null,
+  armedAbility = null,
+  onAbility,
+  onBurrow,
+}: SelectionPanelProps) => {
   const { t } = useI18n()
   const hasWorker = units.some(({ kind }) => kind === 'worker')
   const fighters = units.filter(({ kind }) => UNITS[kind].attack !== null)
   const counts = new Map<UnitId, number>()
   for (const { kind } of units) counts.set(kind, (counts.get(kind) ?? 0) + 1)
   const maxShield = total(units, (def) => def.shield)
+  const diggers = units.filter(({ kind }) => UNITS[kind].burrow !== null)
   const stances = new Set(fighters.map(({ stance }) => stance))
 
   return (
@@ -58,6 +76,24 @@ export const SelectionPanel = ({ units, attackMoveArmed = false, onStop, onStanc
             </button>
           </div>
         </>
+      )}
+      {diggers.length > 0 && (
+        <div className="actions">
+          <button className="chip" onClick={() => onBurrow?.(!diggers.every((unit) => unit.burrowed))}>
+            {diggers.every((unit) => unit.burrowed) ? t.hud.burrow.surface : t.hud.burrow.dig}
+          </button>
+          <span className="hint">{t.hud.burrow.hint}</span>
+        </div>
+      )}
+      {camp && (
+        <AbilityBar
+          factionId={camp.factionId}
+          crystal={camp.crystal}
+          tier={camp.tier}
+          cooldowns={camp.abilityCooldowns}
+          armed={armedAbility}
+          onArm={(slot) => onAbility?.(slot)}
+        />
       )}
       {hasWorker && <p className="hint">{t.hud.selection.workerHint}</p>}
     </section>

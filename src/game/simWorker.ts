@@ -20,7 +20,7 @@ let reportedOrders = 0
 const postFrame = (sim: Simulation, events: SimFrame['events']) => {
   const applied = sim.orderLog.slice(reportedOrders)
   reportedOrders = sim.orderLog.length
-  scope.postMessage({ type: 'frame', frame: { snapshot: sim.snapshot(), events, applied }, hash: sim.hash() })
+  scope.postMessage({ type: 'frame', frame: { snapshot: sim.snapshot(), events, applied, hash: sim.hash() } })
 }
 
 const startTicker = (sim: Simulation) => {

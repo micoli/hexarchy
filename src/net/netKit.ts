@@ -1,6 +1,7 @@
 import { LocalHub } from '@micoli/p2p-game'
 import { vi } from 'vitest'
 import type { Order } from '../shared/orders'
+import type { ReplayRecord } from '../shared/replay'
 import { createDirectDriver, type DirectDriver } from './directDriver'
 import { GuestSession } from './guestSession'
 import { HostMatch, type HostMatchDeps } from './hostMatch'
@@ -23,6 +24,7 @@ export const createTestNetwork = () => {
   const tickers = new Set<() => void>()
   const drivers: DirectDriver[] = []
   const persisted: Persisted[] = []
+  const replays: ReplayRecord[] = []
   const deps: HostMatchDeps = {
     createDriver: (onFrame) => {
       const driver = createDirectDriver(onFrame)
@@ -31,6 +33,7 @@ export const createTestNetwork = () => {
     },
     now: () => clock.now,
     randomSeed: () => 1234,
+    onReplay: (record) => void replays.push(record),
   }
   const schedule = (_: number, tick: () => void) => {
     tickers.add(tick)
@@ -73,7 +76,11 @@ export const createTestNetwork = () => {
 
   const order = (unitIds: number[]): Order => ({ kind: 'move', unitIds, target: { q: 20, r: 20 } })
 
-  return { hub, clock, deps, drivers, persisted, step, startHost, joinAs, advanceGame, order }
+  const fastForward = (ticks: number) => {
+    for (const driver of drivers) driver.fastForward(ticks)
+  }
+
+  return { hub, clock, fastForward, deps, drivers, persisted, replays, step, startHost, joinAs, advanceGame, order }
 }
 
 export const lobbyOf = (guest: Guest) => guest.state.current.snapshot!.room

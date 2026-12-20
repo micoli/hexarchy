@@ -1,13 +1,16 @@
+import { ABILITIES, type AbilityId } from '../content/abilities'
 import type { BuildingId } from '../content/buildings'
+import { activeAbilitiesOf } from '../content/factions'
 import type { BotDifficulty } from '../content/netRules'
 import type { ResourceId } from '../content/resources'
-import type { UnitId } from '../content/units'
+import { UNITS, type UnitId } from '../content/units'
 import type { Axial } from '../shared/hex'
 import { tileIndex } from '../shared/hexMap'
 import { placementIssue } from './construction'
+import { isDetectedBy } from './detection'
 import { isPassable } from './pathfinding'
 import { isExploredBy, isVisibleTo } from './vision'
-import { eliteCountOf, populationCapOf, populationOf, type World } from './world'
+import { eliteCountOf, isIllusion, populationCapOf, populationOf, type World } from './world'
 
 export interface BotMemory {
   id: number
@@ -19,6 +22,8 @@ export interface BotState {
   scriptIndex: number
   attacking: boolean
   enemyBuildings: BotMemory[]
+  // The Bot fires no active Capacité before this Tick, so that it does not empty its Cristal on the first chance.
+  abilityHoldUntil: number
 }
 
 export interface BotUnit {
@@ -30,6 +35,8 @@ export interface BotUnit {
   activity: 'idle' | 'gather' | 'build' | 'moving'
   combat: 'none' | 'attack' | 'amove'
   engaged: boolean
+  burrowed: boolean
+  illusion: boolean
 }
 
 export interface BotBuilding {
@@ -72,6 +79,8 @@ export interface BotView {
   populationCap: number
   eliteCount: number
   researching: boolean
+  // Active Capacités of the Faction in unlock order, with whether each one is usable right now (Palier, recharge).
+  abilities: { id: AbilityId; ready: boolean }[]
   units: BotUnit[]
   buildings: BotBuilding[]
   enemyUnits: BotEnemyUnit[]
@@ -99,6 +108,10 @@ export const createBotView = (world: World, campId: number): BotView => {
     populationCap: populationCapOf(world, campId),
     eliteCount: eliteCountOf(world, campId),
     researching: camp.research !== null,
+    abilities: activeAbilitiesOf(camp.factionId).map((id, slot) => ({
+      id,
+      ready: camp.abilityReadyAt[slot]! <= world.tick && ABILITIES[id].tier <= camp.tier,
+    })),
     units: world.units
       .filter((unit) => unit.camp === campId)
       .map((unit) => ({
@@ -116,6 +129,8 @@ export const createBotView = (world: World, campId: number): BotView => {
                 : 'idle',
         combat: unit.order.kind,
         engaged: unit.target !== null,
+        burrowed: unit.burrowed,
+        illusion: isIllusion(unit),
       })),
     buildings: world.buildings
       .filter((building) => building.camp === campId)
@@ -127,7 +142,9 @@ export const createBotView = (world: World, campId: number): BotView => {
         queueLength: building.queue.length,
         rally: building.rally,
       })),
-    enemyUnits: world.units.filter(seenEnemy).map((unit) => ({ id: unit.id, kind: unit.kind, tile: unit.tile, hp: unit.hp })),
+    enemyUnits: world.units
+      .filter((unit) => seenEnemy(unit) && (!unit.burrowed || isDetectedBy(world, unit, campId)))
+      .map((unit) => ({ id: unit.id, kind: unit.kind, tile: unit.tile, hp: isIllusion(unit) ? UNITS[unit.kind].hp : unit.hp })),
     enemyBuildings: world.buildings.filter(seenEnemy).map((building) => ({ id: building.id, kind: building.kind, tile: building.tile })),
     deposits: world.deposits
       .filter((deposit) => isExploredBy(world, campId, deposit.tile))

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "swarm-vs-aerians-cinder-moon",
+  "savedAt": 0,
+  "seed": 101,
+  "bodyId": "cinder-moon",
+  "duration": 5,
+  "camps": [
+    { "factionId": "swarm", "bot": "normal", "name": "Alpha", "colorIndex": 0 },
+    { "factionId": "aerians", "bot": "normal", "name": "Beta", "colorIndex": 1 }
+  ],
+  "orders": [],
+  "endTick": 3000,
+  "finalHash": 621426926,
+  "winner": 1,
+  "reason": "points"
+}

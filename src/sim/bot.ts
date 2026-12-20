@@ -1,5 +1,6 @@
+import { ABILITIES, type AbilityDef } from '../content/abilities'
 import { ARMY_SCRIPTS, BOT_PROFILES, type BotProfile } from '../content/botProfiles'
-import { BUILDINGS, type BuildingId } from '../content/buildings'
+import { BUILDINGS, type BuildingId, specialProductionOf } from '../content/buildings'
 import type { FactionId } from '../content/factions'
 import type { BotDifficulty } from '../content/netRules'
 import { RULES } from '../content/rules'
@@ -25,6 +26,7 @@ export const initialBotState = (difficulty: BotDifficulty): BotState => ({
   scriptIndex: 0,
   attacking: false,
   enemyBuildings: [],
+  abilityHoldUntil: 0,
 })
 
 interface Budget {
@@ -86,6 +88,9 @@ const planConstruction = (view: BotView, profile: BotProfile, budget: Budget, ho
   if (!builder) return
   const wants: BuildingId[] = []
   if (budget.population + HOUSING_MARGIN > view.populationCap) wants.push('generator')
+  const special = specialProductionOf(view.factionId)
+  if (count('barracks') < 1) wants.push('barracks')
+  if (special && count(special.id) < (profile.barracksTarget >= 3 ? 2 : 1)) wants.push(special.id)
   if (count('barracks') < profile.barracksTarget) wants.push('barracks')
   if (BUILDINGS.shieldGenerator.faction === view.factionId && count('shieldGenerator') < 1 && count('barracks') > 0) {
     wants.push('shieldGenerator')
@@ -127,6 +132,8 @@ const rallyPoint = (view: BotView) => {
   return undefined
 }
 
+const scriptOf = (view: BotView) => ARMY_SCRIPTS[view.factionId as FactionId] ?? ARMY_SCRIPTS.aerians
+
 const planProduction = (view: BotView, profile: BotProfile, state: BotState, budget: Budget, orders: Order[]) => {
   const hq = view.buildings.find((building) => building.kind === 'hq')
   const workers = view.units.filter((unit) => unit.kind === 'worker').length
@@ -136,21 +143,25 @@ const planProduction = (view: BotView, profile: BotProfile, state: BotState, bud
       orders.push({ kind: 'produce', buildingId: hq.id, unit: 'worker' })
     }
   }
-  const script = ARMY_SCRIPTS[view.factionId as FactionId] ?? ARMY_SCRIPTS.aerians
-  for (const barracks of view.buildings.filter((building) => building.kind === 'barracks' && building.complete)) {
-    if (!barracks.rally) {
+  const { units: script } = scriptOf(view)
+  const producers = view.buildings.filter(
+    (building) => building.complete && BUILDINGS[building.kind].produces.length > 0 && building.kind !== 'hq',
+  )
+  for (const producer of producers) {
+    if (!producer.rally) {
       const rally = rallyPoint(view)
-      if (rally) orders.push({ kind: 'rally', buildingId: barracks.id, tile: rally })
+      if (rally) orders.push({ kind: 'rally', buildingId: producer.id, tile: rally })
     }
-    if (barracks.queueLength >= 2) continue
-    const offset = script.findIndex((_, i) => isProducible(view, script[(state.scriptIndex + i) % script.length]!, budget))
-    if (offset < 0) return
+    if (producer.queueLength >= 2) continue
+    const trains = (unit: UnitId) => BUILDINGS[producer.kind].produces.includes(unit) && isProducible(view, unit, budget)
+    const offset = script.findIndex((_, i) => trains(script[(state.scriptIndex + i) % script.length]!))
+    if (offset < 0) continue
     const index = (state.scriptIndex + offset) % script.length
     const unit = script[index]!
     if (!canAfford(budget, UNITS[unit])) return
     spend(budget, UNITS[unit], UNITS[unit].population)
     state.scriptIndex = index + 1
-    orders.push({ kind: 'produce', buildingId: barracks.id, unit })
+    orders.push({ kind: 'produce', buildingId: producer.id, unit })
   }
 }
 
@@ -191,8 +202,81 @@ const planMicro = (view: BotView, profile: BotProfile, army: BotView['units'], o
     orders.push({ kind: 'attack', unitIds: shooters.map((unit) => unit.id), targetKind: 'unit', targetId: weakest.id })
 }
 
+const isFighter = (unit: BotView['units'][number]) => UNITS[unit.kind].attack !== null
+
+const planBurrow = (view: BotView, orders: Order[]) => {
+  const idle = view.units.filter(
+    (unit) => UNITS[unit.kind].burrow !== null && !unit.burrowed && !unit.engaged && unit.activity === 'idle' && unit.combat === 'none',
+  )
+  if (idle.length > 0) orders.push({ kind: 'burrow', unitIds: idle.map((unit) => unit.id), burrowed: true })
+}
+
+const countWithin = (center: Axial, radius: number, tiles: readonly Axial[]) =>
+  tiles.filter((tile) => hexDistance(tile, center) <= radius).length
+
+// The Case, among those given, that catches the most of `tiles`; the first one wins a tie.
+const bestCluster = (candidates: readonly Axial[], radius: number, tiles: readonly Axial[]) =>
+  candidates.reduce<{ tile: Axial; count: number } | undefined>((best, tile) => {
+    const count = countWithin(tile, radius, tiles)
+    return !best || count > best.count ? { tile, count } : best
+  }, undefined)
+
+const chooseAbilityOrder = (view: BotView, profile: BotProfile, def: AbilityDef): Order | undefined => {
+  const effect = def.effect
+  if (!effect) return undefined
+  const fighters = view.units.filter((unit) => isFighter(unit) && !unit.illusion)
+  const engaged = fighters.filter((unit) => unit.engaged)
+  const need = profile.abilityMinTargets
+  if (effect.kind === 'area-damage') {
+    const hittable = view.enemyUnits.filter((enemy) => effect.layers.includes(UNITS[enemy.kind].layer))
+    const best = bestCluster(
+      hittable.map((enemy) => enemy.tile),
+      effect.radius,
+      hittable.map((enemy) => enemy.tile),
+    )
+    return best && best.count >= need ? { kind: 'ability', ability: def.id, tile: best.tile } : undefined
+  }
+  if (effect.kind === 'spawn-units') {
+    const hq = view.buildings.find((building) => building.kind === 'hq')
+    const room = view.populationCap - view.population
+    if (!hq || engaged.length === 0 || room < effect.count * UNITS[effect.unit].population) return undefined
+    return { kind: 'ability', ability: def.id, tile: hq.tile }
+  }
+  if (engaged.length < need) return undefined
+  if (effect.kind === 'illusion-copies') {
+    const strongest = engaged.reduce((best, unit) => (unit.hp > best.hp ? unit : best))
+    return { kind: 'ability', ability: def.id, unitId: strongest.id }
+  }
+  const tiles = engaged.map((unit) => unit.tile)
+  if (effect.kind === 'illusion-squad') return { kind: 'ability', ability: def.id, tile: tiles[0]! }
+  const radius = effect.radius
+  const best = bestCluster(tiles, radius, tiles)
+  if (!best || best.count < Math.min(need, 2)) return undefined
+  if (effect.kind === 'area-heal') {
+    const hurt = engaged.filter((unit) => unit.hp < UNITS[unit.kind].hp * 0.7 && hexDistance(unit.tile, best.tile) <= radius)
+    if (hurt.length < 2) return undefined
+  }
+  return { kind: 'ability', ability: def.id, tile: best.tile }
+}
+
+const planAbilities = (view: BotView, profile: BotProfile, state: BotState, budget: Budget, orders: Order[]) => {
+  if (view.tick < state.abilityHoldUntil) return
+  for (const { id, ready } of view.abilities) {
+    const def = ABILITIES[id]
+    if (!ready || budget.crystal < def.crystal) continue
+    const order = chooseAbilityOrder(view, profile, def)
+    if (!order) continue
+    budget.crystal -= def.crystal
+    state.abilityHoldUntil = view.tick + profile.abilityPatience
+    orders.push(order)
+    return
+  }
+}
+
 const planArmy = (view: BotView, profile: BotProfile, state: BotState, home: Axial, orders: Order[]) => {
-  const army = view.units.filter((unit) => UNITS[unit.kind].attack !== null)
+  const army = view.units.filter((unit) => isFighter(unit))
+  const fielded = army.filter((unit) => !unit.illusion).length
+  const attackSize = Math.ceil((profile.attackArmySize * scriptOf(view).attackSizePercent) / 100)
   const threats = view.enemyUnits.filter((enemy) => hexDistance(enemy.tile, home) <= DEFEND_RADIUS)
   const threat = nearest(home, threats)
   if (threat) {
@@ -201,8 +285,8 @@ const planArmy = (view: BotView, profile: BotProfile, state: BotState, home: Axi
     if (unitIds.length > 0) orders.push({ kind: 'amove', unitIds, target: threat.tile })
     return planMicro(view, profile, army, orders)
   }
-  if (!state.attacking && army.length >= profile.attackArmySize) state.attacking = true
-  if (state.attacking && army.length < REGROUP_BELOW) state.attacking = false
+  if (!state.attacking && fielded >= attackSize) state.attacking = true
+  if (state.attacking && fielded < REGROUP_BELOW) state.attacking = false
   if (!state.attacking) return
   const target = pickAttackTarget(state, view, home)
   if (!target) return
@@ -221,8 +305,10 @@ export const thinkBot = (state: BotState, view: BotView): Order[] => {
   rememberEnemies(state, view)
   planGathering(view, orders)
   planConstruction(view, profile, budget, hq.tile, orders)
-  planResearch(view, profile, budget, view.units.filter((unit) => UNITS[unit.kind].attack !== null).length, orders)
+  planResearch(view, profile, budget, view.units.filter(isFighter).length, orders)
   planProduction(view, profile, state, budget, orders)
+  planBurrow(view, orders)
+  planAbilities(view, profile, state, budget, orders)
   planArmy(view, profile, state, hq.tile, orders)
   return orders
 }

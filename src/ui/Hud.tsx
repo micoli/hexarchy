@@ -4,7 +4,9 @@ import type { UnitId } from '../content/units'
 import type { HudStats } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
 import type { Axial } from '../shared/hex'
+import { AbilityBar } from './AbilityBar'
 import { AlertStack } from './AlertStack'
+import { AudioControls } from './AudioControls'
 import { BuildMenu } from './BuildMenu'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { Minimap } from './Minimap'
@@ -22,6 +24,8 @@ export interface HudActions {
   onStop(): void
   onStance(stance: Stance): void
   onAttackMove(): void
+  onAbility(slot: number): void
+  onBurrow(burrowed: boolean): void
   onFocus(tile: Axial): void
 }
 
@@ -39,6 +43,7 @@ export const Hud = ({
   notice,
   alerts,
   attackMoveArmed,
+  armedAbility,
   map,
   minimap,
   campColors,
@@ -50,6 +55,8 @@ export const Hud = ({
   onStop,
   onStance,
   onAttackMove,
+  onAbility,
+  onBurrow,
   onFocus,
 }: HudProps) => {
   const { t } = useI18n()
@@ -73,6 +80,7 @@ export const Hud = ({
               ⟳
             </button>
             <LanguageSwitcher />
+            <AudioControls />
           </div>
         </header>
       </div>
@@ -80,7 +88,16 @@ export const Hud = ({
       {activeNotice && <Notice reason={activeNotice.reason} />}
       <div className="bottom-row">
         {selectedBuilding && camp ? (
-          <ProductionPanel building={selectedBuilding} camp={camp} onProduce={onProduce} onResearch={onResearch} />
+          <ProductionPanel building={selectedBuilding} camp={camp} onProduce={onProduce} onResearch={onResearch}>
+            <AbilityBar
+              factionId={camp.factionId}
+              crystal={camp.crystal}
+              tier={camp.tier}
+              cooldowns={camp.abilityCooldowns}
+              armed={armedAbility}
+              onArm={onAbility}
+            />
+          </ProductionPanel>
         ) : (
           <SelectionPanel
             units={selectedUnits}
@@ -88,6 +105,10 @@ export const Hud = ({
             onStop={onStop}
             onStance={onStance}
             onAttackMove={onAttackMove}
+            camp={camp}
+            armedAbility={armedAbility}
+            onAbility={onAbility}
+            onBurrow={onBurrow}
           />
         )}
         <footer className="panel help">{t.hud.help}</footer>

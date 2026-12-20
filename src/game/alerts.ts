@@ -2,7 +2,8 @@ import type { Snapshot } from '../shared/snapshot'
 
 export const HQ_ALERT_TICKS = 50
 
-export type HudAlert = { kind: 'hq-attacked' } | { kind: 'hazard-imminent'; seconds: number } | { kind: 'hazard-active' }
+export type HudAlert =
+  { kind: 'hq-attacked' } | { kind: 'hazard-imminent'; seconds: number; hazard: string } | { kind: 'hazard-active'; hazard: string }
 
 export interface AlertState {
   hqHp: number | null
@@ -26,8 +27,8 @@ export const currentAlerts = (state: AlertState, snapshot: Snapshot, watching: b
   for (const hazard of snapshot.hazards) {
     alerts.push(
       hazard.phase === 'alert'
-        ? { kind: 'hazard-imminent', seconds: Math.ceil(hazard.ticksLeft / TICKS_PER_SECOND) }
-        : { kind: 'hazard-active' },
+        ? { kind: 'hazard-imminent', seconds: Math.ceil(hazard.ticksLeft / TICKS_PER_SECOND), hazard: hazard.kind }
+        : { kind: 'hazard-active', hazard: hazard.kind },
     )
   }
   return alerts

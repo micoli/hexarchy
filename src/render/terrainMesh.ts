@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } from 'three'
-import { TERRAINS } from '../content/terrains'
+import { TERRAINS, type TerrainId, terrainColor } from '../content/terrains'
 import { axialToWorld, HEX_DIRECTIONS } from '../shared/hex'
 import { type HexMap, tileAt, tileIndex } from '../shared/hexMap'
 
@@ -16,7 +16,9 @@ const cornerOffset = (corner: number) => {
 
 const tileTint = (index: number) => 0.92 + (((index * 2654435761) >>> 0) % 1000) / 12500
 
-export const buildTerrainGeometry = (map: HexMap): BufferGeometry => {
+export type TerrainPalette = Partial<Record<TerrainId, number>>
+
+export const buildTerrainGeometry = (map: HexMap, palette: TerrainPalette = {}): BufferGeometry => {
   const positions: number[] = []
   const normals: number[] = []
   const colors: number[] = []
@@ -33,7 +35,7 @@ export const buildTerrainGeometry = (map: HexMap): BufferGeometry => {
     const tile = tileAt(map, index)
     const { x: cx, z: cz } = axialToWorld(tile)
     const top = tileHeight(map, index)
-    color.setHex(TERRAINS[map.terrains[index]!]!.color).convertSRGBToLinear()
+    color.setHex(terrainColor(TERRAINS[map.terrains[index]!]!.id, palette)).convertSRGBToLinear()
     const tint = tileTint(index)
 
     for (let corner = 0; corner < 6; corner++) {
@@ -67,4 +69,5 @@ export const buildTerrainGeometry = (map: HexMap): BufferGeometry => {
   return geometry
 }
 
-export const buildTerrainMesh = (map: HexMap) => new Mesh(buildTerrainGeometry(map), new MeshLambertMaterial({ vertexColors: true }))
+export const buildTerrainMesh = (map: HexMap, palette: TerrainPalette = {}) =>
+  new Mesh(buildTerrainGeometry(map, palette), new MeshLambertMaterial({ vertexColors: true }))

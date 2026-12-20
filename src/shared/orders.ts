@@ -1,3 +1,4 @@
+import type { AbilityId } from '../content/abilities'
 import type { BuildingId } from '../content/buildings'
 import type { Stance } from '../content/combat'
 import type { BotDifficulty } from '../content/netRules'
@@ -17,6 +18,9 @@ export type Order =
   | { kind: 'stop'; unitIds: readonly number[] }
   | { kind: 'stance'; unitIds: readonly number[]; stance: Stance }
   | { kind: 'research' }
+  // Fires an active Capacité signature of the Camp at a Case or at one of its units.
+  | { kind: 'ability'; ability: AbilityId; tile?: Axial; unitId?: number }
+  | { kind: 'burrow'; unitIds: readonly number[]; burrowed: boolean }
   // Host-only: hands a Camp to a Bot of the given difficulty, or back to its human. Logged so that a replay agrees.
   | { kind: 'control'; bot: BotDifficulty | null }
 
@@ -38,6 +42,7 @@ export type RejectReason =
   | 'elite-cap'
   | 'max-tier'
   | 'research-busy'
+  | 'on-cooldown'
 
 export interface SimEvent {
   tick: number

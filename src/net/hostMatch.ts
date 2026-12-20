@@ -29,6 +29,7 @@ import type {
   RoomState,
 } from '../shared/lobby'
 import type { Order, SimEvent, TimedOrder } from '../shared/orders'
+import type { ReplayRecord } from '../shared/replay'
 import type { SimDriver, SimDriverFactory, SimFrame } from '../shared/simDriver'
 import type { Snapshot } from '../shared/snapshot'
 import { generateMatchWorld } from '../sim/matchWorld'
@@ -62,6 +63,8 @@ export interface HostMatchDeps {
   createDriver: SimDriverFactory
   now: () => number
   randomSeed: () => number
+  // Called once with the Replay of every finished game.
+  onReplay?: (record: ReplayRecord) => void
 }
 
 const NO_COLOR = -1
@@ -86,6 +89,7 @@ export class HostMatch {
   private log: TimedOrder[] = []
   private recentEvents: SimEvent[] = []
   private changes = 0
+  private replayRecorded = false
   private readonly frameListeners = new Set<() => void>()
 
   private constructor(private readonly deps: HostMatchDeps) {
@@ -196,6 +200,7 @@ export class HostMatch {
     this.log.push(...frame.applied)
     this.recentEvents = [...this.recentEvents, ...frame.events].filter((event) => event.tick > frame.snapshot.tick - RECENT_EVENT_TICKS)
     this.markEliminations(frame.snapshot)
+    this.recordReplay(frame)
     for (const listener of this.frameListeners) listener()
   }
 
@@ -401,6 +406,7 @@ export class HostMatch {
       player.eliminated = false
     })
     this.campCount = players.length
+    this.replayRecorded = false
     this.phase = 'playing'
     this.log = []
     this.frame = null
@@ -423,6 +429,32 @@ export class HostMatch {
     return setups
   }
 
+  private recordReplay({ snapshot, hash }: SimFrame) {
+    const { outcome } = snapshot
+    if (!outcome || this.replayRecorded || !this.deps.onReplay) return
+    this.replayRecorded = true
+    const { seed, bodyId, duration } = this.settings
+    const setups = this.campSetups()
+    const players = this.members.filter((member) => member.camp !== null)
+    this.deps.onReplay({
+      version: 1,
+      id: `${seed}-${bodyId}-${duration}-${snapshot.tick}-${hash}`,
+      savedAt: this.deps.now(),
+      seed,
+      bodyId,
+      duration,
+      camps: setups.map((setup, camp) => {
+        const member = players.find((candidate) => candidate.camp === camp)
+        return { ...setup, name: member?.name ?? `Camp ${camp + 1}`, colorIndex: member?.colorIndex ?? camp }
+      }),
+      orders: [...this.log],
+      endTick: snapshot.tick,
+      finalHash: hash,
+      winner: outcome.winner,
+      reason: outcome.reason,
+    })
+  }
+
   private startDriver(untilTick: number) {
     const { seed, bodyId, duration } = this.settings
     const world = generateMatchWorld({ seed, bodyId, duration }, this.campCount)
@@ -439,6 +471,7 @@ export class HostMatch {
   private backToLobby() {
     if (this.phase !== 'playing') return
     this.dispose()
+    this.replayRecorded = false
     this.phase = 'lobby'
     this.frame = null
     this.log = []

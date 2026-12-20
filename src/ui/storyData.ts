@@ -1,6 +1,7 @@
 import type { MinimapData, SelectedUnit } from '../game/hudStore'
 import type { HexMap } from '../shared/hexMap'
 import type { LobbySettings, PlayerView, RoomState } from '../shared/lobby'
+import type { ReplayRecord } from '../shared/replay'
 import type { BuildingSnapshot, CampSnapshot, Outcome } from '../shared/snapshot'
 import type { LobbyActions } from './lobbyActions'
 
@@ -16,6 +17,7 @@ export const sampleCamp: CampSnapshot = {
   eliminated: false,
   researchTier: 0,
   researchProgress: 0,
+  abilityCooldowns: [0, 120],
 }
 
 export const sampleHq: BuildingSnapshot = {
@@ -33,9 +35,9 @@ export const sampleHq: BuildingSnapshot = {
 }
 
 export const sampleSelectedUnits: SelectedUnit[] = [
-  { id: 1, kind: 'warden', hp: 96, shield: 41, stance: 'aggressive' },
-  { id: 2, kind: 'warden', hp: 120, shield: 80, stance: 'aggressive' },
-  { id: 3, kind: 'infantry', hp: 52, shield: 0, stance: 'aggressive' },
+  { id: 1, kind: 'warden', hp: 96, shield: 41, stance: 'aggressive', burrowed: false },
+  { id: 2, kind: 'warden', hp: 120, shield: 80, stance: 'aggressive', burrowed: false },
+  { id: 3, kind: 'infantry', hp: 52, shield: 0, stance: 'aggressive', burrowed: false },
 ]
 
 export const sampleOutcome: Outcome = {
@@ -163,4 +165,22 @@ export const noopLobbyActions: LobbyActions = {
   onAddBot: () => {},
   onRemoveBot: () => {},
   onStart: () => {},
+}
+
+export const sampleReplay: ReplayRecord = {
+  version: 1,
+  id: 'sample',
+  savedAt: 1_766_000_000_000,
+  seed: 42,
+  bodyId: 'cinder-moon',
+  duration: 10,
+  camps: [
+    { factionId: 'swarm', bot: null, name: 'Olivier', colorIndex: 0 },
+    { factionId: 'burrowers', bot: 'normal', name: 'Bot 1', colorIndex: 1 },
+  ],
+  orders: [],
+  endTick: 6000,
+  finalHash: 1,
+  winner: 0,
+  reason: 'elimination',
 }

@@ -34,7 +34,9 @@ describe('Danger environnemental', () => {
 
   it('hurts everything in the zone only while it is active', () => {
     const arena = makeArena()
-    arena.world.hazards = [{ id: 0, tile: ARENA_CENTER, radius: 4, damagePerTick: 2, alertTick: 2, startTick: 5, endTick: 10 }]
+    arena.world.hazards = [
+      { id: 0, kind: 'lightning-storm', tile: ARENA_CENTER, radius: 4, damagePerTick: 2, alertTick: 2, startTick: 5, endTick: 10 },
+    ]
     const inside = arena.spawn(0, 'infantry', at(ARENA_CENTER, 2, 0))
     const outside = arena.spawn(0, 'infantry', at(ARENA_CENTER, 6, 0))
     arena.tick(4)

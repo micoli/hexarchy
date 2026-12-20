@@ -24,6 +24,7 @@ const snapshot = (tick: number, hqHp: number, hazards: Snapshot['hazards'] = [])
   deposits: [],
   fog: [],
   shots: [],
+  blasts: [],
   hazards,
   outcome: null,
 })
@@ -38,10 +39,14 @@ describe('alerts', () => {
   })
 
   it('announces the Danger environnemental with a countdown, then as active', () => {
-    const imminent = snapshot(10, 1500, [{ id: 0, tile: { q: 3, r: 3 }, radius: 4, phase: 'alert', ticksLeft: 295 }])
-    expect(currentAlerts(INITIAL_ALERT_STATE, imminent, false)).toEqual([{ kind: 'hazard-imminent', seconds: 30 }])
-    const active = snapshot(10, 1500, [{ id: 0, tile: { q: 3, r: 3 }, radius: 4, phase: 'active', ticksLeft: 50 }])
-    expect(currentAlerts(INITIAL_ALERT_STATE, active, false)).toEqual([{ kind: 'hazard-active' }])
+    const imminent = snapshot(10, 1500, [
+      { id: 0, tile: { q: 3, r: 3 }, radius: 4, kind: 'lightning-storm', phase: 'alert', ticksLeft: 295 },
+    ])
+    expect(currentAlerts(INITIAL_ALERT_STATE, imminent, false)).toEqual([
+      { kind: 'hazard-imminent', seconds: 30, hazard: 'lightning-storm' },
+    ])
+    const active = snapshot(10, 1500, [{ id: 0, tile: { q: 3, r: 3 }, radius: 4, kind: 'lightning-storm', phase: 'active', ticksLeft: 50 }])
+    expect(currentAlerts(INITIAL_ALERT_STATE, active, false)).toEqual([{ kind: 'hazard-active', hazard: 'lightning-storm' }])
   })
 
   it('gives a Spectateur the hazard but never an HQ alert', () => {

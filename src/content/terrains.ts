@@ -29,6 +29,9 @@ export const TERRAINS = [
 
 export type TerrainId = (typeof TERRAINS)[number]['id']
 
+export const terrainColor = (id: TerrainId, palette: Partial<Record<TerrainId, number>> = {}) =>
+  palette[id] ?? TERRAINS.find((terrain) => terrain.id === id)!.color
+
 export const terrainIndex = (id: TerrainId) => TERRAINS.findIndex((terrain) => terrain.id === id)
 
 export const MIN_MOVE_COST = Math.min(...TERRAINS.filter((terrain) => terrain.passable).map((terrain) => terrain.moveCost))

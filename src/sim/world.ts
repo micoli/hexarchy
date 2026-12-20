@@ -6,7 +6,7 @@ import { UNITS, type UnitId } from '../content/units'
 import { type Axial, hexDistance } from '../shared/hex'
 import { type HexMap, tileIndex } from '../shared/hexMap'
 import type { RejectReason, SimEvent, TargetKind } from '../shared/orders'
-import type { Outcome, ShotSnapshot } from '../shared/snapshot'
+import type { BlastSnapshot, Outcome, ShotSnapshot } from '../shared/snapshot'
 import type { BotState } from './botView'
 import type { HazardPlan } from './worldGenerator'
 
@@ -75,6 +75,13 @@ export interface UnitState {
   order: CombatOrder
   // Current engagement: the explicit target of an attack order, or whatever the unit picked on its own.
   target: TargetRef | null
+  // Couche souterraine: hidden, untargetable and unable to attack until it surfaces.
+  burrowed: boolean
+  // The shots fired before this Tick get the ambush bonus; set when the unit surfaces.
+  ambushUntil: number
+  // 0 for a real unit, otherwise the Tick at which this Illusion fades.
+  illusionUntil: number
+  hasteUntil: number
 }
 
 export interface CampState {
@@ -88,6 +95,8 @@ export interface CampState {
   research: { tier: number; progress: number } | null
   crystalMined: number
   kills: number
+  // Tick from which each active Capacité (by slot) can be fired again.
+  abilityReadyAt: number[]
 }
 
 export interface CampVision {
@@ -111,12 +120,15 @@ export interface World {
   nextDepositId: number
   // Air-layer Réservation de Case, independent of the ground one.
   airReserved: Map<number, number>
+  // Couche souterraine Réservation de Case, for buried units.
+  undergroundReserved: Map<number, number>
   starts: Axial[]
   vision: CampVision[]
   hazards: HazardPlan[]
   endTick: number
   outcome: Outcome | null
   shots: ShotSnapshot[]
+  blasts: BlastSnapshot[]
   events: SimEvent[]
   // Camp whose Order is being applied, so rejections reach the right Joueur.
   actingCamp: number
@@ -129,7 +141,10 @@ export const reject = (world: World, reason: RejectReason) => {
 
 export const isAir = (unit: UnitState) => UNITS[unit.kind].layer === 'air'
 
-export const reservationsFor = (world: World, unit: UnitState) => (isAir(unit) ? world.airReserved : world.reserved)
+export const isIllusion = (unit: UnitState) => unit.illusionUntil > 0
+
+export const reservationsFor = (world: World, unit: UnitState) =>
+  isAir(unit) ? world.airReserved : unit.burrowed ? world.undergroundReserved : world.reserved
 
 export const blockedFor = (world: World, unit: UnitState) => (index: number) => {
   if (!isAir(unit) && world.obstacles.has(index)) return true
@@ -144,7 +159,9 @@ export const findTarget = (world: World, ref: TargetRef) => (ref.kind === 'unit'
 export const findDeposit = (world: World, id: number) => world.deposits.find((deposit) => deposit.id === id)
 
 export const populationOf = (world: World, camp: number) => {
-  const alive = world.units.filter((unit) => unit.camp === camp).reduce((sum, unit) => sum + UNITS[unit.kind].population, 0)
+  const alive = world.units
+    .filter((unit) => unit.camp === camp && !isIllusion(unit))
+    .reduce((sum, unit) => sum + UNITS[unit.kind].population, 0)
   const queued = world.buildings
     .filter((building) => building.camp === camp)
     .reduce((sum, building) => sum + building.queue.reduce((count, unit) => count + UNITS[unit].population, 0), 0)
@@ -152,7 +169,7 @@ export const populationOf = (world: World, camp: number) => {
 }
 
 export const eliteCountOf = (world: World, camp: number) => {
-  const alive = world.units.filter((unit) => unit.camp === camp && UNITS[unit.kind].elite).length
+  const alive = world.units.filter((unit) => unit.camp === camp && !isIllusion(unit) && UNITS[unit.kind].elite).length
   const queued = world.buildings
     .filter((building) => building.camp === camp)
     .reduce((sum, building) => sum + building.queue.filter((unit) => UNITS[unit].elite).length, 0)

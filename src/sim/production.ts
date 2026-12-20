@@ -56,6 +56,10 @@ export const spawnUnit = (world: World, camp: number, kind: UnitId, tile: Axial)
     cooldown: 0,
     order: { kind: 'none' as const },
     target: null,
+    burrowed: false,
+    ambushUntil: 0,
+    illusionUntil: 0,
+    hasteUntil: 0,
   }
   world.units.push(unit)
   reservationsFor(world, unit).set(tileIndex(world.map, tile), unit.id)
