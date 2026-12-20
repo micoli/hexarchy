@@ -6,6 +6,7 @@ import {
   InstancedMesh,
   MathUtils,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
@@ -30,12 +31,15 @@ const UNIT_HEIGHT = 0.8
 const PICK_RADIUS = 0.55
 const BACKGROUND = 0x05080d
 const SELECTION_COLOR = 0x7df9ff
+const MARKER_DURATION_MS = 700
 
 export interface GameRenderer {
   setSnapshot(snapshot: Snapshot, receivedAt: number): void
   setSelection(ids: readonly number[]): void
   pickTile(clientX: number, clientY: number): Axial | null
   pickUnit(clientX: number, clientY: number): number | null
+  pickUnitsInRect(x0: number, y0: number, x1: number, y1: number): number[]
+  showMarker(tile: Axial): void
   camera: IsoCamera
   resize(): void
   start(tickDurationMs: number): void
@@ -70,6 +74,14 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   selectionMesh.count = 0
   selectionMesh.frustumCulled = false
   scene.add(selectionMesh)
+
+  const markerGeometry = new RingGeometry(0.3, 0.42, 28)
+  markerGeometry.rotateX(-Math.PI / 2)
+  const markerMaterial = new MeshBasicMaterial({ color: SELECTION_COLOR, transparent: true })
+  const marker = new Mesh(markerGeometry, markerMaterial)
+  marker.visible = false
+  scene.add(marker)
+  let markerStart = 0
 
   const center = axialToWorld(mapCenter(map))
   const corner = axialToWorld({ q: map.width, r: map.height })
@@ -128,11 +140,20 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     selectionMesh.instanceMatrix.needsUpdate = true
   }
 
+  const updateMarker = (now: number) => {
+    const age = (now - markerStart) / MARKER_DURATION_MS
+    marker.visible = age < 1
+    if (!marker.visible) return
+    markerMaterial.opacity = 1 - age
+    marker.scale.setScalar(1 + age)
+  }
+
   const frame = (now: number) => {
     const deltaSeconds = Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
     iso.update(deltaSeconds)
     updateUnits(MathUtils.clamp((now - receivedAt) / tickDuration, 0, 1))
+    updateMarker(now)
     renderer.render(scene, iso.camera)
   }
 
@@ -174,6 +195,24 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       })
       return best
     },
+    pickUnitsInRect: (x0, y0, x1, y1) => {
+      const rect = canvas.getBoundingClientRect()
+      const [minX, maxX] = [Math.min(x0, x1), Math.max(x0, x1)]
+      const [minY, maxY] = [Math.min(y0, y1), Math.max(y0, y1)]
+      const inside: number[] = []
+      snapshot.units.forEach((unit, i) => {
+        position.set(unitPositions[i * 3]!, unitPositions[i * 3 + 1]!, unitPositions[i * 3 + 2]!).project(iso.camera)
+        const x = rect.left + ((position.x + 1) / 2) * rect.width
+        const y = rect.top + ((1 - position.y) / 2) * rect.height
+        if (x >= minX && x <= maxX && y >= minY && y <= maxY) inside.push(unit.id)
+      })
+      return inside
+    },
+    showMarker: (tile) => {
+      const { x, z } = axialToWorld(tile)
+      marker.position.set(x, tileHeight(map, tileIndex(map, tile)) + 0.04, z)
+      markerStart = performance.now()
+    },
     resize,
     start: (tickDurationMs) => {
       tickDuration = tickDurationMs
@@ -183,6 +222,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     dispose: () => {
       renderer.setAnimationLoop(null)
       terrain.geometry.dispose()
+      markerGeometry.dispose()
       unitMesh.dispose()
       selectionMesh.dispose()
       renderer.dispose()

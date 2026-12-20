@@ -3,11 +3,12 @@ import { type GameSession, startGameSession } from '../game/gameSession'
 import { useHudStore } from '../game/hudStore'
 import { resolveWorldConfig } from '../game/sessionConfig'
 import { Hud } from './Hud'
+import { SelectionBox } from './SelectionBox'
 
 export const GameScreen = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sessionRef = useRef<GameSession | null>(null)
-  const hud = useHudStore()
+  const { selectionRect, ...hud } = useHudStore()
 
   useEffect(() => {
     const session = startGameSession(canvasRef.current!, resolveWorldConfig())
@@ -18,6 +19,7 @@ export const GameScreen = () => {
   return (
     <main className="game">
       <canvas ref={canvasRef} />
+      <SelectionBox rect={selectionRect} />
       <Hud {...hud} onRotate={(direction) => sessionRef.current?.rotate(direction)} />
     </main>
   )

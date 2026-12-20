@@ -1,8 +1,8 @@
-import type { HudState } from '../game/hudStore'
+import type { HudStats } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
 import { LanguageSwitcher } from './LanguageSwitcher'
 
-interface HudProps extends HudState {
+interface HudProps extends HudStats {
   onRotate(direction: 1 | -1): void
 }
 

@@ -12,7 +12,8 @@
     "build-storybook": "storybook build",
     "lint": "biome ci .",
     "format": "biome check --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "react": "^19.3.1",

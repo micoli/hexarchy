@@ -11,7 +11,7 @@ export const en: Messages = {
     selection: 'Selection',
     rotateLeft: 'Rotate left',
     rotateRight: 'Rotate right',
-    help: 'Left click: select · Right click: move · WASD: camera · Q/E: rotate · Wheel: zoom',
+    help: 'Left click or drag: select · Right click: move · WASD: camera · Q/E: rotate · Wheel: zoom',
   },
   bodies: {
     'cinder-moon': 'Cinder moon',

@@ -103,3 +103,10 @@ body,
   font-size: 13px;
   color: var(--dim);
 }
+
+.selection-box {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--glow);
+  background: rgba(125, 249, 255, 0.1);
+}
