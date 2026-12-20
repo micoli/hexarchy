@@ -48,6 +48,7 @@ export const spawnUnit = (world: World, camp: number, kind: UnitId, tile: Axial)
     path: [],
     goal: null,
     waiting: 0,
+    pathPending: false,
     task: { kind: 'idle' as const },
     hp: UNITS[kind].hp,
     shield: UNITS[kind].shield,

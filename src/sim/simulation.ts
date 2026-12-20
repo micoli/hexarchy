@@ -2,6 +2,7 @@ import { BOT_PROFILES } from '../content/botProfiles'
 import type { BuildingId } from '../content/buildings'
 import { BUILDINGS } from '../content/buildings'
 import type { MatchPreset } from '../content/matchPresets'
+import { RULES } from '../content/rules'
 import { UNITS, type UnitId } from '../content/units'
 import { encodeBits } from '../shared/bits'
 import type { HexMap } from '../shared/hexMap'
@@ -75,6 +76,7 @@ export const stepWorld = (world: World, orders: readonly { order: Order; camp: n
   world.tick += 1
   world.shots = []
   world.blasts = []
+  world.pathBudget = RULES.pathSearchesPerTick
   for (const { order, camp } of orders) applyOrder(world, order, camp)
   runBots(world)
   for (const unit of world.units) {
@@ -215,6 +217,7 @@ const hashWorld = (world: World, mapHash: number) => {
     hasher.int(unit.progress)
     hasher.int(unit.duration)
     hasher.int(unit.waiting)
+    hasher.int(unit.pathPending ? 1 : 0)
     hasher.int(unit.hp)
     hasher.int(unit.shield)
     hasher.int(unit.cooldown)

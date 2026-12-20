@@ -24,8 +24,17 @@ const flightPath = (world: World, from: Axial, goal: Axial) =>
     .slice(1)
     .filter((tile) => tileIndex(world.map, tile) >= 0)
 
-const pathFor = (world: World, unit: UnitState, from: Axial, goal: Axial) =>
-  isAir(unit) ? flightPath(world, from, goal) : findPath(world.map, from, goal, blockedFor(world, unit))
+// A ground search costs up to a few hundred expansions: past the Tick's budget the unit keeps its goal and searches on a later Tick.
+const pathFor = (world: World, unit: UnitState, from: Axial, goal: Axial) => {
+  if (isAir(unit)) return flightPath(world, from, goal)
+  if (world.pathBudget <= 0) {
+    unit.pathPending = true
+    return []
+  }
+  world.pathBudget -= 1
+  unit.pathPending = false
+  return findPath(world.map, from, goal, blockedFor(world, unit))
+}
 
 export const assignGoal = (world: World, unit: UnitState, goal: Axial) => {
   unit.goal = goal
@@ -37,6 +46,7 @@ export const stopMoving = (unit: UnitState) => {
   unit.path = []
   unit.goal = null
   unit.waiting = 0
+  unit.pathPending = false
 }
 
 const arrive = (world: World, unit: UnitState) => {
@@ -75,11 +85,21 @@ const startNextStep = (world: World, unit: UnitState) => {
   unit.waiting = 0
 }
 
+const resolvePendingPath = (world: World, unit: UnitState) => {
+  if (!unit.goal) {
+    unit.pathPending = false
+    return
+  }
+  unit.path = pathFor(world, unit, unit.next ?? unit.tile, unit.goal)
+}
+
 export const stepMovement = (world: World, unit: UnitState) => {
+  if (unit.pathPending) resolvePendingPath(world, unit)
   if (unit.next) {
     unit.progress += 1
     if (unit.progress < unit.duration) return
     arrive(world, unit)
   }
+  if (unit.pathPending) return
   startNextStep(world, unit)
 }

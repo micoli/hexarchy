@@ -124,7 +124,22 @@ Effets sonores (tir, explosion, alerte, construction, production terminée, capa
 
 ## Performance
 
-Mesure (sim seule, Node, 6 Bots difficiles, 40 min, ~100 unités vivantes au pic) : moyenne 1,0-2,6 ms/Tick, p95 2,4-9,1 ms, p99 ≤ 11 ms, pire Tick 17 ms. Le budget de 8 ms/Tick est tenu en moyenne mais dépassé sur de rares Ticks (p95 d'une graine). Avant correction le pathfinding sur des buts inatteignables dominait (p95 24 ms) : la recherche A* est maintenant bornée à 700 expansions. Terrain en un seul maillage fusionné et unités en `InstancedMesh` ; le rendu n'a pas été chronométré hors navigateur et reste à vérifier sur machine cible.
+Budgets : < 8 ms par Tick (simulation, Worker), < 16 ms par frame (rendu).
+
+**Simulation, dans le Worker d'un navigateur** (Vite dev, M1 Pro, partie 40 min, 6 Camps dont 5 Bots difficiles, accélérée x6 pour atteindre les grosses armées ; temps de `step()` seul, hors instantané + hash qui ajoutent ~0,4 ms) :
+
+| | moyenne | p95 | pire Tick |
+| --- | --- | --- | --- |
+| Avant (Seed 1200563292) | jusqu'à 10 ms | 11-12 ms | 17 ms |
+| Après (Seed 58859683) | jusqu'à 2,6 ms | 3,2 ms | 6,3 ms |
+
+Les deux parties n'ont pas la même Seed : la comparaison directe est faite en Node, sur un scénario de charge (6 Camps, 60 unités par Camp posées au départ, Palier 3, Bots difficiles, 360 unités ; moyenne / p95 / pire Tick sur les 250 premiers Ticks) : avant 4,9-5,9 / 10-18 / 25-39 ms, après 3,8 / 6,2 / 16 ms (le pire Tick restant est le démarrage à froid du JIT). Les Bots seuls n'alignent que ~13 unités par Camp ; les 60 unités par Camp n'existent que dans ce scénario.
+
+Cause : le profil (`--cpu-prof`) montrait A* (`findPath`, tas binaire) en tête. Une armée ordonnée d'un coup, ou un embouteillage où chaque unité relance sa recherche toutes les 3 Ticks, déclenchait jusqu'à 14 recherches de ~700 expansions par Tick. Correctif : `RULES.pathSearchesPerTick` (8) borne les recherches d'un Tick ; une unité hors budget garde son but (`pathPending`) et cherche au Tick suivant. Réutiliser les tableaux d'A* au lieu de les réallouer n'apportait rien (mesuré, non retenu).
+
+**Rendu** : terrain en un seul maillage fusionné, unités en `InstancedMesh`, 5 appels de dessin et ~42 000 triangles par frame sur une carte de 6 Camps ; le JavaScript d'une frame (mise à jour des instances + soumission) coûte 0,2-0,3 ms, le gestionnaire d'Instantané 0,06-0,3 ms. Le temps GPU n'a pas pu être chronométré : le panneau navigateur intégré plafonne tout canvas WebGL à ~35 images/s (un canvas 2048x1536 qui ne fait que `clear` y donne 33-40 i/s, une page sans WebGL 121 i/s), indépendamment du pixel ratio, du brouillard ou du terrain. Le budget de 16 ms par frame reste donc à confirmer sur un vrai navigateur de bureau.
+
+Lecture d'un Replay mesurée : x1, x2 et x4 avancent de 6, 12 et 24 s de partie en 6 s réelles.
 
 ## Équilibrage
 

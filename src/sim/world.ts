@@ -65,6 +65,7 @@ export interface UnitState {
   path: Axial[]
   goal: Axial | null
   waiting: number
+  pathPending: boolean
   task: Task
   hp: number
   shield: number
@@ -132,6 +133,8 @@ export interface World {
   events: SimEvent[]
   // Camp whose Order is being applied, so rejections reach the right Joueur.
   actingCamp: number
+  // A* searches still allowed during this Tick.
+  pathBudget: number
 }
 
 export const reject = (world: World, reason: RejectReason) => {
