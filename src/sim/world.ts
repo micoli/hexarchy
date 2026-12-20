@@ -74,10 +74,12 @@ export interface World {
   nextBuildingId: number
   nextDepositId: number
   events: SimEvent[]
+  // Camp whose Order is being applied, so rejections reach the right Joueur.
+  actingCamp: number
 }
 
 export const reject = (world: World, reason: RejectReason) => {
-  world.events.push({ tick: world.tick, kind: 'rejected', reason })
+  world.events.push({ tick: world.tick, kind: 'rejected', reason, camp: world.actingCamp })
 }
 
 export const blockedFor = (world: World, unit: UnitState) => (index: number) => {

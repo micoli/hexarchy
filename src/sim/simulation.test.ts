@@ -5,6 +5,7 @@ import { UNITS } from '../content/units'
 import { hexDistance } from '../shared/hex'
 import { mapCenter, tileIndex } from '../shared/hexMap'
 import type { Order } from '../shared/orders'
+import { replayOrders } from './replay'
 import { createSimulation, type Simulation } from './simulation'
 import { at } from './testHelpers'
 import { generateWorld } from './worldGenerator'
@@ -140,10 +141,7 @@ describe('determinism', () => {
     run(original, 700, script(original))
 
     const replay = makeSimulation()
-    for (let i = 0; i < 700; i++) {
-      for (const entry of original.orderLog.filter((logged) => logged.tick === replay.tick + 1)) replay.enqueue(entry.order)
-      replay.step()
-    }
+    replayOrders(replay, original.orderLog, 700)
     expect(replay.hash()).toBe(original.hash())
   })
 })

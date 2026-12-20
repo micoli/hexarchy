@@ -5,4 +5,5 @@ export default defineConfig({
   plugins: [react()],
   worker: { format: 'es' },
   build: { sourcemap: 'hidden' },
+  test: { server: { deps: { inline: ['@micoli/p2p-game'] } } },
 })

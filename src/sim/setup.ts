@@ -21,6 +21,7 @@ export const createWorldState = ({ map, starts, deposits }: GeneratedWorld, pres
     nextBuildingId: 0,
     nextDepositId: 0,
     events: [],
+    actingCamp: 0,
   }
 
   for (const placement of deposits) {

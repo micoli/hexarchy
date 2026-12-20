@@ -20,7 +20,7 @@ export interface Simulation {
   readonly map: HexMap
   readonly tick: number
   readonly orderLog: readonly TimedOrder[]
-  enqueue(order: Order): void
+  enqueue(order: Order, camp?: number): void
   step(): void
   drainEvents(): SimEvent[]
   snapshot(): Snapshot
@@ -30,7 +30,7 @@ export interface Simulation {
 export const createSimulation = ({ world: generated, preset }: SimulationConfig): Simulation => {
   const world = createWorldState(generated, preset)
   const mapHash = hashMapTerrain(world.map.width, world.map.height, world.map.terrains)
-  const pending: Order[] = []
+  const pending: { order: Order; camp: number }[] = []
   const orderLog: TimedOrder[] = []
 
   return {
@@ -41,14 +41,14 @@ export const createSimulation = ({ world: generated, preset }: SimulationConfig)
     get orderLog() {
       return orderLog
     },
-    enqueue: (order) => {
-      pending.push(order)
+    enqueue: (order, camp = 0) => {
+      pending.push({ order, camp })
     },
     step: () => {
       world.tick += 1
-      for (const order of pending.splice(0)) {
-        orderLog.push({ tick: world.tick, order })
-        applyOrder(world, order)
+      for (const { order, camp } of pending.splice(0)) {
+        orderLog.push({ tick: world.tick, camp, order })
+        applyOrder(world, order, camp)
       }
       for (const unit of world.units) {
         stepMovement(world, unit)

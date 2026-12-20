@@ -1,19 +1,21 @@
 import { BUILDINGS, type BuildingId } from '../content/buildings'
+import { CAMP_COLORS } from '../content/campColors'
 import type { UnitId } from '../content/units'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
 import { TICK_DURATION_MS } from '../shared/constants'
-import { type Axial, hexDistance, hexEquals } from '../shared/hex'
-import type { SimEvent } from '../shared/orders'
+import { type Axial, axialToWorld, hexDistance, hexEquals } from '../shared/hex'
+import type { LobbySettings, RoomState } from '../shared/lobby'
+import type { Order, SimEvent } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
+import type { GeneratedWorld } from '../sim/worldGenerator'
 import { attachCameraInput } from './cameraInput'
 import { INITIAL_HUD, type UnitCount, useHudStore } from './hudStore'
-import type { WorldConfig } from './messages'
-import { LOCAL_CAMP } from './sessionConfig'
-import { createSimClient } from './simClient'
+import { type LiveFrame, subscribeFrames } from './sessionStore'
 
 const HUD_UPDATE_EVERY_TICKS = 2
 const NOTICE_TICKS = 30
 const LEFT_BUTTON = 0
+
 const DRAG_THRESHOLD_PX = 5
 
 export interface GameSession {
@@ -21,7 +23,19 @@ export interface GameSession {
   startPlacement(building: BuildingId): void
   cancelPlacement(): void
   produce(unit: UnitId): void
+  applyRoom(room: RoomState): void
   dispose(): void
+}
+
+export interface GameSessionOptions {
+  world: GeneratedWorld
+  settings: LobbySettings
+  // Snapshot shown while the Lobby is open, before the first Tick arrives.
+  preview: Snapshot
+  // The local Camp, or null for a Spectateur who cannot give Orders.
+  getCamp(): number | null
+  sendOrder(order: Order): void
+  sendPing(tile: Axial): void
 }
 
 interface Selection {
@@ -31,19 +45,22 @@ interface Selection {
 
 const EMPTY_SELECTION: Selection = { units: [], buildingId: null }
 
-export const startGameSession = (canvas: HTMLCanvasElement, config: WorldConfig): GameSession => {
+export const startGameSession = (canvas: HTMLCanvasElement, options: GameSessionOptions): GameSession => {
+  const { world, settings, getCamp, sendOrder, sendPing } = options
   let renderer: GameRenderer | null = null
   let selection = EMPTY_SELECTION
   let placing: BuildingId | null = null
-  let latest: Snapshot = { tick: 0, camps: [], units: [], buildings: [], deposits: [] }
+  let latest: Snapshot = options.preview
+  let lastEventTick = -1
+  let focusedOnHq = false
   let noticeUntil = 0
   let dragStart: { x: number; y: number } | null = null
   const cleanups: (() => void)[] = []
 
-  useHudStore.setState({ ...INITIAL_HUD, seed: config.seed, bodyId: config.bodyId, duration: config.duration, selectionRect: null })
+  useHudStore.setState({ ...INITIAL_HUD, seed: settings.seed, bodyId: settings.bodyId, duration: settings.duration, selectionRect: null })
 
-  const ownUnits = () => latest.units.filter((unit) => unit.camp === LOCAL_CAMP)
-  const ownBuildingAt = (tile: Axial) => latest.buildings.find((building) => building.camp === LOCAL_CAMP && hexEquals(building.tile, tile))
+  const ownUnits = () => latest.units.filter((unit) => unit.camp === getCamp())
+  const ownBuildingAt = (tile: Axial) => latest.buildings.find((building) => building.camp === getCamp() && hexEquals(building.tile, tile))
 
   const publishSelection = () => {
     const counts = new Map<UnitId, number>()
@@ -68,7 +85,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, config: WorldConfig)
   }
 
   const publishStats = (notice: SimEvent | undefined) => {
-    const state: Partial<ReturnType<typeof useHudStore.getState>> = { tick: latest.tick, camp: latest.camps[LOCAL_CAMP] ?? null }
+    const state: Partial<ReturnType<typeof useHudStore.getState>> = { tick: latest.tick, camp: latest.camps[getCamp() ?? -1] ?? null }
     if (notice) {
       noticeUntil = latest.tick + NOTICE_TICKS
       state.notice = { reason: notice.reason, untilTick: noticeUntil }
@@ -86,12 +103,18 @@ export const startGameSession = (canvas: HTMLCanvasElement, config: WorldConfig)
     if (!placing) return
     const selectedWorker = ownUnits().find((unit) => unit.kind === 'worker' && selection.units.includes(unit.id))
     const builder = selectedWorker ?? nearestWorker(tile)
-    if (builder) client.sendOrder({ kind: 'build', unitId: builder.id, building: placing, tile })
+    if (builder) sendOrder({ kind: 'build', unitId: builder.id, building: placing, tile })
     setPlacing(null)
   }
 
   const onPointerDown = (event: PointerEvent) => {
+    if (event.button === LEFT_BUTTON && event.altKey) return pingAt(event)
     if (event.button === LEFT_BUTTON) dragStart = { x: event.clientX, y: event.clientY }
+  }
+
+  const pingAt = (event: PointerEvent) => {
+    const tile = renderer?.pickTile(event.clientX, event.clientY)
+    if (tile) sendPing(tile)
   }
 
   const isDrag = (event: PointerEvent) =>
@@ -141,64 +164,83 @@ export const startGameSession = (canvas: HTMLCanvasElement, config: WorldConfig)
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault()
     if (placing) return setPlacing(null)
-    if (!renderer) return
+    if (!renderer || getCamp() === null) return
     const tile = renderer.pickTile(event.clientX, event.clientY)
     if (!tile) return
     if (selection.buildingId !== null) {
       renderer.showMarker(tile)
-      return client.sendOrder({ kind: 'rally', buildingId: selection.buildingId, tile })
+      return sendOrder({ kind: 'rally', buildingId: selection.buildingId, tile })
     }
     if (selection.units.length === 0) return
     renderer.showMarker(tile)
     const deposit = latest.deposits.find((candidate) => hexEquals(candidate.tile, tile))
-    if (deposit) return client.sendOrder({ kind: 'collect', unitIds: selection.units, depositId: deposit.id })
-    client.sendOrder({ kind: 'move', unitIds: selection.units, target: tile })
+    if (deposit) return sendOrder({ kind: 'collect', unitIds: selection.units, depositId: deposit.id })
+    sendOrder({ kind: 'move', unitIds: selection.units, target: tile })
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.code === 'Escape') setPlacing(null)
   }
 
-  const client = createSimClient(config, {
-    onReady: (map) => {
-      renderer = createGameRenderer(canvas, map)
-      renderer.start(TICK_DURATION_MS)
-      cleanups.push(attachCameraInput(canvas, renderer.camera))
-      const onResize = () => renderer?.resize()
-      window.addEventListener('resize', onResize)
-      window.addEventListener('keydown', onKeyDown)
-      canvas.addEventListener('pointerdown', onPointerDown)
-      canvas.addEventListener('pointermove', onPointerMove)
-      canvas.addEventListener('pointerup', onPointerUp)
-      canvas.addEventListener('contextmenu', onContextMenu)
-      cleanups.push(() => {
-        window.removeEventListener('resize', onResize)
-        window.removeEventListener('keydown', onKeyDown)
-        canvas.removeEventListener('pointerdown', onPointerDown)
-        canvas.removeEventListener('pointermove', onPointerMove)
-        canvas.removeEventListener('pointerup', onPointerUp)
-        canvas.removeEventListener('contextmenu', onContextMenu)
-      })
-    },
-    onSnapshot: (snapshot, events, receivedAt) => {
-      latest = snapshot
-      renderer?.setSnapshot(snapshot, receivedAt)
-      const rejected = events.find((event) => event.kind === 'rejected')
-      if (!rejected && snapshot.tick % HUD_UPDATE_EVERY_TICKS !== 0) return
-      publishStats(rejected)
-    },
+  const focusOwnHq = () => {
+    const camp = getCamp()
+    const hq = latest.buildings.find((building) => building.camp === camp && building.kind === 'hq')
+    if (focusedOnHq || !hq || !renderer) return
+    focusedOnHq = true
+    const { x, z } = axialToWorld(hq.tile)
+    renderer.camera.focus(x, z)
+  }
+
+  const onFrame = ({ game, events, receivedAt }: LiveFrame) => {
+    latest = game
+    focusOwnHq()
+    renderer?.setSnapshot(game, receivedAt)
+    const rejected = events.find((event) => event.kind === 'rejected' && event.tick > lastEventTick)
+    if (rejected) lastEventTick = rejected.tick
+    if (!rejected && game.tick % HUD_UPDATE_EVERY_TICKS !== 0) return
+    publishStats(rejected)
+  }
+
+  renderer = createGameRenderer(canvas, world.map)
+  renderer.setSnapshot(options.preview, performance.now())
+  renderer.start(TICK_DURATION_MS)
+  cleanups.push(attachCameraInput(canvas, renderer.camera))
+  const onResize = () => renderer?.resize()
+  window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', onKeyDown)
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  canvas.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('contextmenu', onContextMenu)
+  cleanups.push(() => {
+    window.removeEventListener('resize', onResize)
+    window.removeEventListener('keydown', onKeyDown)
+    canvas.removeEventListener('pointerdown', onPointerDown)
+    canvas.removeEventListener('pointermove', onPointerMove)
+    canvas.removeEventListener('pointerup', onPointerUp)
+    canvas.removeEventListener('contextmenu', onContextMenu)
   })
+  cleanups.push(subscribeFrames(onFrame))
 
   return {
     rotate: (direction) => renderer?.camera.rotate(direction),
     startPlacement: (building) => setPlacing(BUILDINGS[building].buildable ? building : null),
     cancelPlacement: () => setPlacing(null),
+    applyRoom: (room) => {
+      const colors: number[] = []
+      room.players
+        .filter((player) => player.role === 'player')
+        .forEach((player, index) => {
+          colors[player.camp ?? index] = player.colorIndex >= 0 ? player.colorIndex : index % CAMP_COLORS.length
+        })
+      renderer?.setCampColors(colors)
+      renderer?.setPings(room.pings.map((ping) => ping.tile))
+    },
     produce: (unit) => {
-      if (selection.buildingId !== null) client.sendOrder({ kind: 'produce', buildingId: selection.buildingId, unit })
+      if (selection.buildingId !== null) sendOrder({ kind: 'produce', buildingId: selection.buildingId, unit })
     },
     dispose: () => {
       for (const cleanup of cleanups) cleanup()
-      client.dispose()
       renderer?.dispose()
     },
   }

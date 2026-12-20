@@ -5,7 +5,7 @@ import { startGathering } from './economy'
 import { assignGoal } from './movement'
 import { nearestPassableTiles } from './pathfinding'
 import { applyProduce, applyRally } from './production'
-import { findDeposit, findUnit, reject, type UnitState, type World } from './world'
+import { findBuilding, findDeposit, findUnit, reject, type UnitState, type World } from './world'
 
 const orderedUnits = (world: World, ids: readonly number[]) =>
   [...new Set(ids)]
@@ -41,7 +41,15 @@ const applyCollect = (world: World, order: Extract<Order, { kind: 'collect' }>) 
   for (const worker of workers) startGathering(world, worker, deposit)
 }
 
-export const applyOrder = (world: World, order: Order) => {
+const ownsSubjects = (world: World, order: Order, camp: number) => {
+  if (order.kind === 'produce' || order.kind === 'rally') return findBuilding(world, order.buildingId)?.camp === camp
+  if (order.kind === 'build') return findUnit(world, order.unitId)?.camp === camp
+  return order.unitIds.every((id) => findUnit(world, id)?.camp === camp)
+}
+
+export const applyOrder = (world: World, order: Order, camp: number) => {
+  world.actingCamp = camp
+  if (!ownsSubjects(world, order, camp)) return reject(world, 'invalid')
   if (order.kind === 'move') return applyMove(world, order)
   if (order.kind === 'collect') return applyCollect(world, order)
   if (order.kind === 'build') return applyBuild(world, order.unitId, order.building, order.tile)

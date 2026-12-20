@@ -63,12 +63,14 @@ Règles identiques à celles du joueur (pas de triche), 3 difficultés réglées
 
 ## Multijoueur et lobby
 
-- Hôte-autoritaire en pair-à-pair via Trystero, sans serveur ([ADR 0001](adr/0001-deterministic-simulation-in-worker.md)). Chaque Invité reçoit un **Instantané** filtré par son Brouillard de guerre, au **Send rate** de sa connexion.
-- Simulation à 10 Hz ; un Ordre d'Invité est appliqué au Tick suivant sa réception, avec retour visuel immédiat côté client.
-- **Home** : nom, Créer une partie, Rejoindre (code, lien ou QR). Pas de compte.
-- Créer ouvre la Carte générée sous la modale **Lobby** : onglets Joueurs (Faction, couleur, prêt, Bots), Partie (Corps céleste, Seed, Durée, nombre de Camps, difficulté des Bots), Aperçu (Factions). Seul l'Hôte règle ; changer Corps céleste ou Seed régénère l'aperçu pour tous. Couleurs uniques, Factions libres.
-- **Away** et **Lien de reprise** ; **Sauvegarde locale** de l'Hôte (IndexedDB, 24 h) et **Reprise**. Migration d'hôte reportée en v2.
-- Arrivée en cours de partie ou Camp éliminé : **Spectateur** (un éliminé voit toute la carte mais ne peut pas parler aux joueurs en vie). Chat texte global. Voix en v2.
+- Hôte-autoritaire en pair-à-pair via Trystero, sans serveur ([ADR 0001](adr/0001-deterministic-simulation-in-worker.md)). Chaque Invité reçoit un **Instantané** par Tick au **Send rate** de sa connexion (10, 5 ou 2,5 par seconde, dégradé vite et regagné lentement). Le point d'extension `snapshotFor(camp)` (`net/visibility.ts`) renvoie pour l'instant l'état complet ; il portera le Brouillard de guerre au jalon 4.
+- Simulation à 10 Hz dans un Worker ; un Ordre d'Invité est appliqué au Tick suivant sa réception, avec retour visuel immédiat côté client. L'Hôte vérifie que l'Ordre porte sur des unités ou bâtiments du Camp de l'émetteur, sinon il est rejeté (`invalid`).
+- **Home** : nom, Créer une partie, Rejoindre (code, lien ou QR : le QR est un lien d'invitation que l'on ouvre avec l'appareil photo, sans lecteur dans l'application). Pas de compte.
+- Créer ouvre la Carte générée sous la modale **Lobby** : onglets Joueurs (Faction, couleur, prêt, Bots), Partie (Corps céleste, Seed, Durée, nombre de Camps max, difficulté des Bots), Aperçu (Factions). Seul l'Hôte règle ; tout réglage modifié remet les Invités en « pas prêt ». Chaque pair génère la Carte depuis les réglages (seule la configuration circule) ; elle est régénérée pour tous quand le Corps céleste, la Seed, la Durée ou le nombre de Joueurs change, car sa taille en dépend. Couleurs de Camp uniques, Factions libres. Le nombre de Camps d'une partie est celui des Joueurs au lancement (au moins 2) ; le maximum plafonne les places, les arrivants au-delà sont Spectateurs. L'Hôte lance quand tous les humains sont prêts et connectés.
+- Un Invité est identifié par un jeton propre à l'onglet ; son **Lien de reprise** (`?join=CODE&resume=JETON`, lien ou QR) permet de retrouver sa place depuis un autre appareil, et prend la place de l'ancien appareil (« remplacé »). Recharger l'onglet suffit à revenir.
+- **Away** : un Invité déconnecté garde sa place ; au Lobby il quitte simplement la liste. Après 60 s de partie, son Camp passe sous Bot de base (inerte jusqu'au jalon 4) et ses Ordres sont ignorés ; il reprend la main à son retour.
+- **Sauvegarde locale** de l'Hôte : IndexedDB, une entrée par Code de partie, 24 h, écrite à chaque changement (au plus une fois par seconde) et toutes les 10 s. Elle contient les réglages, le roster, les jetons et le journal des Ordres horodatés par Tick ; la **Reprise** rejoue ce journal (déterminisme) puis relance la partie. Les Invités attendent sur la partie figée avec un compteur « hôte injoignable depuis X s » et retrouvent leur place avec leur jeton, en Away. Migration d'hôte reportée en v2.
+- **Spectateur** : un arrivant en cours de partie, ou un Camp éliminé (ni QG ni Caserne), voit toute la carte et parle sur un canal réservé aux Spectateurs ; il ne peut ni donner d'Ordre ni poser de Ping. À « Retour au salon » (Hôte), les Spectateurs reprennent une place. Chat texte global (200 caractères, 50 derniers messages). **Ping** : Alt + clic, visible de tous 5 s. Voix en v2.
 
 ## Architecture
 
@@ -77,6 +79,7 @@ Règles identiques à celles du joueur (pas de triche), 3 difficultés réglées
 - `render` : Three.js, `InstancedMesh`, LOD simple, terrain hex en un seul mesh fusionné, interpolation entre Ticks. Budget : 60 FPS, < 16 ms par frame, 6 Camps × ~60 unités.
 - `game` : pont entre simulation, réseau, rendu et interface. Le HUD n'émet des Ordres que via cette couche.
 - `content` : stats, coûts, tables de multiplicateurs, pondérations de score, définitions des Factions et des Corps célestes (données, pas de logique).
+- `net` : protocole, sessions Hôte et Invité, Lobby, Sauvegarde locale (s'appuie sur `@micoli/p2p-game` pour le transport Trystero, le Send rate et le stockage IndexedDB, comme masquerader). `game` branche la simulation (Worker) et l'interface sur `net`.
 - Pont vers React : Instantané par Tick pour le rendu, store Zustand à 5 Hz pour l'interface.
 - Outillage identique à masquerader : Vite, React, Biome, mise, npm, Storybook (HUD), i18n FR/EN, déploiement statique GitHub Pages, Sentry sans données personnelles, Howler.
 - Tests : unitaires (pathfinding, combat, économie) et parties complètes rejouées (Seed + Ordres) comparées par hash d'état final ; Replays de référence en CI.

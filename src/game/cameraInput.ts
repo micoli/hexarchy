@@ -20,6 +20,7 @@ export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera) 
   let animation = 0
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
     if (event.code === 'KeyQ') camera.rotate(-1)
     else if (event.code === 'KeyE') camera.rotate(1)
     else if (event.code in PAN_KEYS) pressed.add(event.code)

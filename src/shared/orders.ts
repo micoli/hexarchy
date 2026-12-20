@@ -11,6 +11,7 @@ export type Order =
 
 export interface TimedOrder {
   tick: number
+  camp: number
   order: Order
 }
 
@@ -28,4 +29,5 @@ export interface SimEvent {
   tick: number
   kind: 'rejected'
   reason: RejectReason
+  camp: number
 }

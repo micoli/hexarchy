@@ -1,15 +1,10 @@
-import type { MatchDuration } from '../content/matchPresets'
-import type { HexMap } from '../shared/hexMap'
-import type { Order, SimEvent } from '../shared/orders'
-import type { Snapshot } from '../shared/snapshot'
+import type { Order } from '../shared/orders'
+import type { SimFrame, SimStart } from '../shared/simDriver'
 
-export interface WorldConfig {
-  seed: number
-  bodyId: string
-  duration: MatchDuration
-  campCount: number
+export type ToWorker = { type: 'start'; start: SimStart } | { type: 'order'; order: Order; camp: number }
+
+export interface FromWorker {
+  type: 'frame'
+  frame: SimFrame
+  hash: number
 }
-
-export type ToWorker = { type: 'start'; config: WorldConfig } | { type: 'order'; order: Order }
-
-export type FromWorker = { type: 'ready'; map: HexMap } | { type: 'snapshot'; snapshot: Snapshot; hash: number; events: SimEvent[] }

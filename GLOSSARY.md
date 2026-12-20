@@ -96,7 +96,7 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Bot** : Joueur piloté par le jeu, avec une difficulté choisie par l'Hôte. Évite : IA.
 
-**Hôte** : Joueur dont le navigateur fait tourner la simulation de toute la partie ; seul à modifier les réglages du Lobby.
+**Hôte** : Joueur dont le navigateur fait tourner la simulation de toute la partie ; seul à modifier les réglages du Lobby. Il vérifie que chaque Ordre vise les unités de son émetteur.
 
 **Invité** : Joueur humain connecté à l'Hôte.
 
@@ -104,25 +104,25 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Code de partie** : Identifiant court, partagé par code, lien ou QR (bouton Inviter), qui permet de rejoindre une partie.
 
-**Lobby** : Modale affichée au-dessus d'une Carte déjà générée avant le début d'une partie. Onglets Joueurs (Faction, couleur, prêt, Bots), Partie (Corps céleste, Seed, Durée, nombre de Camps, difficulté des Bots), Aperçu (Factions et Capacités signature). L'Hôte lance quand tous sont prêts.
+**Lobby** : Modale affichée au-dessus d'une Carte déjà générée avant le début d'une partie. Onglets Joueurs (Faction, couleur, prêt, Bots), Partie (Corps céleste, Seed, Durée, nombre de Camps, difficulté des Bots), Aperçu (Factions et Capacités signature). L'Hôte lance quand tous les humains sont prêts. Seul l'Hôte règle ; les Invités voient.
 
 **Couleur de Camp** : Couleur unique d'un Camp dans une partie. Deux joueurs peuvent jouer la même Faction, jamais la même couleur.
 
-**Away** : Joueur dont la connexion est perdue et dont la place est gardée. Après 60 s, son Camp passe sous Bot ; il reprend la main à son retour.
+**Away** : Joueur dont la connexion est perdue et dont la place est gardée. Après 60 s de partie, son Camp passe sous Bot de base (il garde le Camp en vie, sans plus) ; il reprend la main à son retour. Au Lobby, il quitte simplement la liste.
 
-**Lien de reprise** : Lien personnel ou QR permettant de retrouver sa place depuis n'importe quel appareil ; le partager donne la place.
+**Lien de reprise** : Lien personnel ou QR (il contient le jeton de la place) permettant de retrouver sa place depuis n'importe quel appareil ; le partager donne la place, et l'ouvrir ailleurs prend la place de l'ancien appareil.
 
-**Send rate** : Fréquence à laquelle l'Hôte met à jour un Joueur, réduite si sa connexion est lente.
+**Send rate** : Fréquence à laquelle l'Hôte met à jour un Joueur (10, 5 ou 2,5 Instantanés par seconde), réduite vite si sa connexion est lente et regagnée lentement.
 
-**Instantané** : État de la partie envoyé à un Joueur, filtré par son Brouillard de guerre.
+**Instantané** : État de la partie envoyé à un Joueur, filtré par son Brouillard de guerre (pas encore filtré : `snapshotFor` renvoie l'état complet).
 
-**Sauvegarde locale** : Copie de la dernière partie que l'Hôte garde sur son appareil (24 h), d'où il peut la Reprendre.
+**Sauvegarde locale** : Copie de la dernière partie que l'Hôte garde sur son appareil (24 h, une par Code de partie) : réglages, roster, jetons et journal des Ordres, d'où il peut la Reprendre.
 
-**Reprise** : L'Hôte relance sa Sauvegarde locale ; chaque autre humain retrouve sa place, en Away.
+**Reprise** : L'Hôte relance sa Sauvegarde locale en rejouant ses Ordres ; chaque autre humain, d'abord en Away, retrouve sa place avec son jeton après un compteur « hôte injoignable depuis X s ».
 
-**Spectateur** : Joueur qui regarde sans jouer : arrivé en cours de partie (il rejoint la suivante), ou Camp éliminé (vision complète, sans chat vers les joueurs en vie).
+**Spectateur** : Joueur qui regarde sans jouer : arrivé en cours de partie ou au-delà du nombre de Camps max (il rejoint la suivante), ou Camp éliminé (vision complète, canal de chat réservé aux Spectateurs). Ne donne ni Ordre ni Ping.
 
-**Ping** : Marqueur posé sur la carte, visible de tous.
+**Ping** : Marqueur posé sur la carte (Alt + clic) par un Joueur en vie, visible de tous pendant 5 s.
 
 **Pause** : Arrêt de la simulation, possible en solo uniquement.
 

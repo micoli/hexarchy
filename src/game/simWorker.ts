@@ -1,9 +1,8 @@
-import { findCelestialBody } from '../content/celestialBodies'
 import { MATCH_PRESETS } from '../content/matchPresets'
 import { TICK_DURATION_MS } from '../shared/constants'
-import type { SimEvent } from '../shared/orders'
+import type { SimFrame } from '../shared/simDriver'
+import { replayOrders } from '../sim/replay'
 import { createSimulation, type Simulation } from '../sim/simulation'
-import { generateWorld } from '../sim/worldGenerator'
 import type { FromWorker, ToWorker } from './messages'
 
 interface WorkerScope {
@@ -16,9 +15,13 @@ const MAX_CATCH_UP_TICKS = 5
 const POLL_MS = 20
 
 let simulation: Simulation | null = null
+let reportedOrders = 0
 
-const postSnapshot = (sim: Simulation, events: SimEvent[]) =>
-  scope.postMessage({ type: 'snapshot', snapshot: sim.snapshot(), hash: sim.hash(), events })
+const postFrame = (sim: Simulation, events: SimFrame['events']) => {
+  const applied = sim.orderLog.slice(reportedOrders)
+  reportedOrders = sim.orderLog.length
+  scope.postMessage({ type: 'frame', frame: { snapshot: sim.snapshot(), events, applied }, hash: sim.hash() })
+}
 
 const startTicker = (sim: Simulation) => {
   let last = performance.now()
@@ -28,7 +31,7 @@ const startTicker = (sim: Simulation) => {
     accumulator += now - last
     last = now
     let stepped = 0
-    const events: SimEvent[] = []
+    const events: SimFrame['events'] = []
     while (accumulator >= TICK_DURATION_MS && stepped < MAX_CATCH_UP_TICKS) {
       sim.step()
       events.push(...sim.drainEvents())
@@ -36,20 +39,21 @@ const startTicker = (sim: Simulation) => {
       stepped += 1
     }
     if (stepped === MAX_CATCH_UP_TICKS) accumulator = 0
-    if (stepped > 0) postSnapshot(sim, events)
+    if (stepped > 0) postFrame(sim, events)
   }, POLL_MS)
 }
 
 scope.addEventListener('message', ({ data }) => {
   if (data.type === 'order') {
-    simulation?.enqueue(data.order)
+    simulation?.enqueue(data.order, data.camp)
     return
   }
   if (simulation) return
-  const { seed, bodyId, duration, campCount } = data.config
-  const world = generateWorld({ seed, body: findCelestialBody(bodyId), campCount, duration })
+  const { world, duration, replay } = data.start
   simulation = createSimulation({ world, preset: MATCH_PRESETS[duration] })
-  scope.postMessage({ type: 'ready', map: world.map })
-  postSnapshot(simulation, [])
+  replayOrders(simulation, replay.orders, replay.untilTick)
+  simulation.drainEvents()
+  reportedOrders = simulation.orderLog.length
+  postFrame(simulation, [])
   startTicker(simulation)
 })

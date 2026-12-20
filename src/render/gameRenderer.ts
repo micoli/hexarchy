@@ -34,6 +34,8 @@ const UNIT_HEIGHT = 0.8
 const PICK_RADIUS = 0.55
 const BACKGROUND = 0x05080d
 const SELECTION_COLOR = 0x7df9ff
+const PING_COLOR = 0xffffff
+const PING_PULSE_MS = 900
 const MARKER_DURATION_MS = 700
 const UNFINISHED_SHADE = 0.45
 const DEPOSIT_FULL_AMOUNT = 1500
@@ -60,6 +62,8 @@ export interface RenderSelection {
 export interface GameRenderer {
   camera: IsoCamera
   setSnapshot(snapshot: Snapshot, receivedAt: number): void
+  setCampColors(colorIndexes: readonly number[]): void
+  setPings(tiles: readonly Axial[]): void
   setSelection(selection: RenderSelection): void
   setGhost(tile: Axial | null): void
   pickTile(clientX: number, clientY: number): Axial | null
@@ -106,6 +110,9 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   const depositMesh = instanced(new IcosahedronGeometry(0.4), new MeshLambertMaterial())
   const selectionMesh = instanced(flatRing(0.5, 0.62), new MeshBasicMaterial({ color: SELECTION_COLOR }))
 
+  const pingMesh = instanced(flatRing(0.55, 0.7), new MeshBasicMaterial({ color: PING_COLOR }))
+  let pingTiles: readonly Axial[] = []
+
   const markerMaterial = new MeshBasicMaterial({ color: SELECTION_COLOR, transparent: true })
   const marker = new Mesh(flatRing(0.3, 0.42), markerMaterial)
   marker.visible = false
@@ -137,7 +144,8 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   let unitPositions = new Float32Array(0)
   let lastFrame = performance.now()
 
-  const campColor = (camp: number) => CAMP_COLORS[camp % CAMP_COLORS.length]!
+  let campColorIndexes: readonly number[] = []
+  const campColor = (camp: number) => CAMP_COLORS[(campColorIndexes[camp] ?? camp) % CAMP_COLORS.length]!
 
   const updateRay = (clientX: number, clientY: number) => {
     const rect = canvas.getBoundingClientRect()
@@ -216,6 +224,15 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     marker.scale.setScalar(1 + age)
   }
 
+  const updatePings = (now: number) => {
+    const pulse = 1 + 0.6 * ((now % PING_PULSE_MS) / PING_PULSE_MS)
+    pingTiles.forEach((tile, i) => {
+      const { x, z } = axialToWorld(tile)
+      place(pingMesh, i, x, groundAt(tile) + 0.05, z, pulse, 1, pulse)
+    })
+    finish(pingMesh, pingTiles.length)
+  }
+
   const frame = (now: number) => {
     const deltaSeconds = Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
@@ -224,6 +241,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     finish(selectionMesh, rings)
     updateDeposits()
     updateMarker(now)
+    updatePings(now)
     renderer.render(scene, iso.camera)
   }
 
@@ -239,6 +257,12 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     setSnapshot: (next, time) => {
       snapshot = next
       receivedAt = time
+    },
+    setCampColors: (colorIndexes) => {
+      campColorIndexes = colorIndexes
+    },
+    setPings: (tiles) => {
+      pingTiles = tiles.slice(0, MAX_INSTANCES)
     },
     setSelection: ({ units, buildingId }) => {
       selectedUnits = new Set(units)
@@ -299,10 +323,11 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     dispose: () => {
       renderer.setAnimationLoop(null)
       terrain.geometry.dispose()
-      for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh]) mesh.dispose()
+      for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh, pingMesh]) mesh.dispose()
       marker.geometry.dispose()
       ghost.geometry.dispose()
       renderer.dispose()
+      renderer.forceContextLoss()
     },
   }
 }
