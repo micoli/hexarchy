@@ -18,7 +18,7 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Souterrain** : Couche propre aux Fouisseurs. Une unité enterrée est invisible au Brouillard de guerre, non ciblable et ne peut pas attaquer ; elle surgit en embuscade avec un bonus de dégâts. Détectable par une unité détectrice ou en proximité immédiate.
 
-**Raffinerie** : Bâtiment du Socle commun où les Ouvriers déposent Minerai et Cristal.
+**Raffinerie** : Bâtiment du Socle commun où les Ouvriers déposent Minerai et Cristal, comme au QG ; permet de raccourcir les trajets.
 
 **Caserne** : Bâtiment du Socle commun qui produit les unités.
 
@@ -50,7 +50,7 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Ouvrier** : Unité du Socle commun qui collecte les Ressources.
 
-**QG** : Bâtiment principal d'un Camp. Sa destruction, sans unité de production restante, élimine le Camp.
+**QG** : Bâtiment principal d'un Camp. Sa destruction, sans unité de production restante, élimine le Camp. Accepte les dépôts de Ressources des Ouvriers, comme une Raffinerie.
 
 **Brouillard de guerre** : Zone de la carte non visible par un Camp ; la visibilité dépend de la portée de vision de ses unités.
 

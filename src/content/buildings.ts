@@ -25,7 +25,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     influenceRadius: 6,
     populationBonus: 10,
     produces: ['worker'],
-    dropOff: false,
+    dropOff: true,
     buildable: false,
   },
   refinery: {

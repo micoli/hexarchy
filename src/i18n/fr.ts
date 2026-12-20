@@ -26,7 +26,7 @@ export const fr = {
     selection: {
       title: 'Sélection',
       none: 'Aucune unité sélectionnée',
-      workerHint: 'Clic droit sur un Gisement : collecter. Une Raffinerie est nécessaire pour déposer.',
+      workerHint: 'Clic droit sur un Gisement : collecter. Dépôt au QG ou à la Raffinerie la plus proche.',
     },
     reasons: {
       invalid: 'Ordre invalide',

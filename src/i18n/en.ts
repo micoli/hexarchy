@@ -28,7 +28,7 @@ export const en: Messages = {
     selection: {
       title: 'Selection',
       none: 'No unit selected',
-      workerHint: 'Right click a deposit: gather. A Refinery is needed to drop off.',
+      workerHint: 'Right click a deposit: gather. Drops off at the nearest HQ or Refinery.',
     },
     reasons: {
       invalid: 'Invalid order',

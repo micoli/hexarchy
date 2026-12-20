@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILDINGS } from '../content/buildings'
+import { hexDistance } from '../shared/hex'
 import { at, buildingsOf, campOf, flatWorld, makeSim, rejections, run, runUntil, START, send, testPreset } from './testHelpers'
 
 const ORE_TILE = at(START, 3, -1)
@@ -37,13 +38,31 @@ describe('gathering', () => {
     expect(campOf(sim).ore - before).toBe(25)
   })
 
-  it('holds the load while there is no refinery', () => {
+  it('drops off at the HQ when there is no refinery', () => {
     const sim = makeSim(flatWorld([{ tile: ORE_TILE, resource: 'ore', amount: 600 }]))
     const before = campOf(sim).ore
     send(sim, { kind: 'collect', unitIds: [0], depositId: 0 })
     run(sim, 300)
-    expect(campOf(sim).ore).toBe(before)
-    expect(sim.snapshot().units[0]!.carried).toBe(10)
+    expect(campOf(sim).ore).toBeGreaterThan(before)
+    expect((campOf(sim).ore - before) % 10).toBe(0)
+  })
+
+  it('returns to the closest drop-off, HQ or refinery', () => {
+    const sim = makeSim(flatWorld([{ tile: at(START, 6, -2), resource: 'ore', amount: 5000 }]))
+    send(sim, { kind: 'build', unitId: 1, building: 'refinery', tile: at(START, 4, -1) })
+    runUntil(sim, () => buildingsOf(sim, 'refinery')[0]!.complete)
+    const refinery = buildingsOf(sim, 'refinery')[0]!
+    const dropsAt: number[] = []
+    let previous = 0
+    send(sim, { kind: 'collect', unitIds: [0], depositId: 0 })
+    for (let i = 0; i < 400; i++) {
+      sim.step()
+      const unit = sim.snapshot().units[0]!
+      if (previous > 0 && unit.carried === 0) dropsAt.push(hexDistance(unit.tile, refinery.tile))
+      previous = unit.carried
+    }
+    expect(dropsAt.length).toBeGreaterThan(2)
+    expect(dropsAt.every((distance) => distance === 1)).toBe(true)
   })
 
   it('ignores a collect order given to a non-worker or for an unknown deposit', () => {

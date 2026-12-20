@@ -24,7 +24,7 @@ Chaque Camp extrait du Minerai et du Cristal sur des Gisements finis pour faire 
 ## Économie et construction
 
 - **Minerai** : produit unités et bâtiments. **Cristal** : Capacités signature, améliorations, unités d'élite ; Gisements rares, souvent en zones dangereuses ou centrales.
-- Les **Ouvriers** collectent sur les Gisements et déposent à la **Raffinerie**.
+- Les **Ouvriers** collectent sur les Gisements et déposent à la **Raffinerie** ou au **QG**.
 - Construction libre sur toute Case libre de la **Zone d'influence** (QG et bâtiments existants), 1 Case par bâtiment.
 - **Socle commun** : QG, Ouvrier, Raffinerie, Caserne, Fantassin, Tireur, Générateur d'énergie. Arbre technologique en 3 Paliers.
 - **Plafond de population** ~100, relevé par les Générateurs ; ~30-60 unités actives par Camp en pratique.
