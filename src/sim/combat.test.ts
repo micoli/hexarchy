@@ -28,7 +28,11 @@ describe('damage multipliers', () => {
     expect(warden.shield).toBe(UNITS.warden.shield - Math.floor((20 * DAMAGE_MULTIPLIERS.kinetic.shield) / 100))
     expect(warden.hp).toBe(UNITS.warden.hp)
     dealDamage(arena.world, warden, 20, 'explosive', 0)
-    expect(warden.shield).toBe(UNITS.warden.shield - Math.floor((20 * DAMAGE_MULTIPLIERS.kinetic.shield) / 100) - Math.floor((20 * DAMAGE_MULTIPLIERS.explosive.shield) / 100))
+    expect(warden.shield).toBe(
+      UNITS.warden.shield -
+        Math.floor((20 * DAMAGE_MULTIPLIERS.kinetic.shield) / 100) -
+        Math.floor((20 * DAMAGE_MULTIPLIERS.explosive.shield) / 100),
+    )
   })
 
   it('lets the excess of a broken Bouclier through to the hull', () => {
