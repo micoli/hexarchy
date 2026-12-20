@@ -1,17 +1,1 @@
-{
-  "version": 1,
-  "id": "burrowers-vs-illusionists-ember-dunes",
-  "savedAt": 0,
-  "seed": 202,
-  "bodyId": "ember-dunes",
-  "duration": 5,
-  "camps": [
-    { "factionId": "burrowers", "bot": "hard", "name": "Alpha", "colorIndex": 0 },
-    { "factionId": "illusionists", "bot": "hard", "name": "Beta", "colorIndex": 1 }
-  ],
-  "orders": [],
-  "endTick": 3000,
-  "finalHash": 3600171393,
-  "winner": 0,
-  "reason": "points"
-}
+{"version":1,"id":"burrowers-vs-illusionists-ember-dunes","savedAt":0,"seed":202,"bodyId":"ember-dunes","duration":5,"camps":[{"factionId":"burrowers","bot":"hard","name":"Alpha","colorIndex":0},{"factionId":"illusionists","bot":"hard","name":"Beta","colorIndex":1}],"orders":[],"endTick":3000,"finalHash":2783986513,"winner":0,"reason":"points"}

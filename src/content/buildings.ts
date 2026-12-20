@@ -74,7 +74,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     hp: 600,
     vision: 5,
     influenceRadius: 3,
-    produces: ['infantry', 'shooter', 'mortar', 'drone', 'titan', 'warden'],
+    produces: ['infantry', 'shooter', 'mortar', 'drone', 'titan', 'warden', 'trickster'],
   },
   generator: { ...base, id: 'generator', ore: 75, buildTicks: 60, hp: 300, vision: 4, influenceRadius: 3, populationBonus: 8 },
   shieldGenerator: {

@@ -126,6 +126,24 @@ Effets sonores (tir, explosion, alerte, construction, production terminée, capa
 
 Mesure (sim seule, Node, 6 Bots difficiles, 40 min, ~100 unités vivantes au pic) : moyenne 1,0-2,6 ms/Tick, p95 2,4-9,1 ms, p99 ≤ 11 ms, pire Tick 17 ms. Le budget de 8 ms/Tick est tenu en moyenne mais dépassé sur de rares Ticks (p95 d'une graine). Avant correction le pathfinding sur des buts inatteignables dominait (p95 24 ms) : la recherche A* est maintenant bornée à 700 expansions. Terrain en un seul maillage fusionné et unités en `InstancedMesh` ; le rendu n'a pas été chronométré hors navigateur et reste à vérifier sur machine cible.
 
+## Équilibrage
+
+Mesure grossière : chaque paire de Factions (15) jouée Bot normal contre Bot normal, Durée 10 min, Seeds 1 à 6, les deux placements, soit 180 parties de 60 par Faction (toutes finies par élimination, ~5 min de jeu en moyenne).
+
+| | Aériens | Artilleurs | Gardiens | Illusionnistes | Fouisseurs | Essaim |
+| --- | --- | --- | --- | --- | --- | --- |
+| Avant (Seeds 1-2, 20 parties) | 60 % | 55 % | 100 % | 15 % | 60 % | 10 % |
+| Après (Seeds 1-6, Cinder Moon) | 60 % | 62 % | 43 % | 43 % | 48 % | 43 % |
+| Après (Seeds 1-6, Lune Glaciaire) | 57 % | 58 % | 35 % | 53 % | 52 % | 45 % |
+
+Causes et réglages, tous dans `content` :
+- **Gardiens** écrasaient (Veilleur 140 Minerai / 40 Cristal, 120 PV, 80 de Bouclier) : Veilleur à 190 / 70, 105 PV, 55 de Bouclier.
+- **Illusionnistes** ne pouvaient rien produire de propre avant la Flèche de mirage et mouraient avant le Mystificateur : le Mystificateur sort aussi de la Caserne, coûte 75 Minerai / 10 Cristal, 100 PV, 11 de dégâts.
+- **Essaim** : Essaimeur 33 PV, 6 de dégâts ; Cracheur 65 PV, 6 de dégâts.
+- Frein sur les Factions en tête : Chasseur d'assaut 140 Minerai, 80 PV ; Obusier 190 Minerai, 60 PV ; Fouisseur 100 Minerai.
+
+Limites : les Bots ne jouent pas comme des humains (les parties se règlent avant le Palier 3), l'échantillon reste petit (écart de 10 points entre deux Corps célestes) et l'équilibre humain n'a pas été joué. Les Replays de référence ont été régénérés.
+
 ## Jalons
 
 Chaque jalon est jouable et testable seul.
