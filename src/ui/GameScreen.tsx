@@ -44,6 +44,11 @@ export const GameScreen = ({ connection, room }: GameScreenProps) => {
       settings: { ...room.settings },
       preview: match.preview,
       getCamp,
+      isWatching: () => {
+        const { room: current, selfId } = useSessionStore.getState()
+        const self = selfPlayerOf(current, selfId)
+        return self?.role === 'spectator' || self?.eliminated === true
+      },
       sendOrder: (order) => session.sendOrder(order),
       sendPing: (tile) => session.act({ kind: 'ping', tile }),
     })
@@ -66,6 +71,11 @@ export const GameScreen = ({ connection, room }: GameScreenProps) => {
           onBuild={(building) => sessionRef.current?.startPlacement(building)}
           onCancelPlacement={() => sessionRef.current?.cancelPlacement()}
           onProduce={(unit) => sessionRef.current?.produce(unit)}
+          onResearch={() => sessionRef.current?.research()}
+          onStop={() => sessionRef.current?.stop()}
+          onStance={(stance) => sessionRef.current?.setStance(stance)}
+          onAttackMove={() => sessionRef.current?.armAttackMove()}
+          onFocus={(tile) => sessionRef.current?.focus(tile)}
         />
       )}
     </>

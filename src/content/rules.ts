@@ -8,4 +8,6 @@ export const RULES = {
   centralCrystalCount: 3,
   extraDepositsPerCamp: 2,
   extraDepositMinStartDistance: 7,
+  eliteCap: 3,
+  hazardMinStartDistance: 8,
 }

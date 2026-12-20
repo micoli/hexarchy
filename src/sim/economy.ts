@@ -82,7 +82,10 @@ const updateGather = (world: World, unit: UnitState, task: GatherTask) => {
   if (!dropOff) return
   if (unit.next === null && isAdjacent(unit, dropOff.tile)) {
     if (task.resource === 'ore') camp.ore += task.carried
-    else camp.crystal += task.carried
+    else {
+      camp.crystal += task.carried
+      camp.crystalMined += task.carried
+    }
     task.carried = 0
     task.phase = 'approach'
     return

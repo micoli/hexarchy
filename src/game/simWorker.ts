@@ -49,8 +49,8 @@ scope.addEventListener('message', ({ data }) => {
     return
   }
   if (simulation) return
-  const { world, duration, replay } = data.start
-  simulation = createSimulation({ world, preset: MATCH_PRESETS[duration] })
+  const { world, camps, duration, replay } = data.start
+  simulation = createSimulation({ world, camps, preset: MATCH_PRESETS[duration] })
   replayOrders(simulation, replay.orders, replay.untilTick)
   simulation.drainEvents()
   reportedOrders = simulation.orderLog.length

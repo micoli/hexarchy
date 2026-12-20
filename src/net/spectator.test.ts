@@ -54,7 +54,11 @@ describe('Spectateur, chat and Ping', () => {
     const sim = net.drivers[0]!.simulation!
     const snapshot = sim.snapshot()
     net.deps.createDriver // keep the factory referenced for clarity of the setup
-    const eliminated = { ...snapshot, tick: snapshot.tick + 1, buildings: snapshot.buildings.filter((building) => building.camp !== 1) }
+    const eliminated = {
+      ...snapshot,
+      tick: snapshot.tick + 1,
+      camps: snapshot.camps.map((camp) => (camp.id === 1 ? { ...camp, eliminated: true } : camp)),
+    }
     host.match.receiveFrame({ snapshot: eliminated, events: [], applied: [] })
     net.step(3)
     guest.session.act({ kind: 'chat', text: 'gg' })

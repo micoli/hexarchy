@@ -1,4 +1,5 @@
 import type { MatchDuration } from '../content/matchPresets'
+import type { CampSetup } from '../sim/setup'
 import type { GeneratedWorld } from '../sim/worldGenerator'
 import type { Order, SimEvent, TimedOrder } from './orders'
 import type { Snapshot } from './snapshot'
@@ -12,6 +13,7 @@ export interface SimFrame {
 
 export interface SimStart {
   world: GeneratedWorld
+  camps: CampSetup[]
   duration: MatchDuration
   replay: { orders: TimedOrder[]; untilTick: number }
 }

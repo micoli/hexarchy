@@ -41,3 +41,29 @@ export const hexRound = (q: number, r: number): Axial => {
 export const axialToWorld = ({ q, r }: Axial) => ({ x: SQRT3 * (q + r / 2), z: 1.5 * r })
 
 export const worldToAxial = (x: number, z: number): Axial => hexRound((SQRT3 / 3) * x - z / 3, (2 / 3) * z)
+
+// Tiles crossed by the straight segment from `a` to `b`, both ends included.
+export const hexLine = (a: Axial, b: Axial): Axial[] => {
+  const steps = hexDistance(a, b)
+  if (steps === 0) return [{ q: a.q, r: a.r }]
+  const nudge = 1e-6
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps
+    return hexRound(a.q + (b.q - a.q) * t + nudge, a.r + (b.r - a.r) * t + nudge * 2)
+  })
+}
+
+export const hexRing = (center: Axial, radius: number): Axial[] => {
+  if (radius === 0) return [{ q: center.q, r: center.r }]
+  const tiles: Axial[] = []
+  let q = center.q + HEX_DIRECTIONS[4]!.q * radius
+  let r = center.r + HEX_DIRECTIONS[4]!.r * radius
+  for (const direction of HEX_DIRECTIONS) {
+    for (let step = 0; step < radius; step++) {
+      tiles.push({ q, r })
+      q += direction.q
+      r += direction.r
+    }
+  }
+  return tiles
+}

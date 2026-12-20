@@ -1,9 +1,13 @@
 import type { BuildingId } from '../content/buildings'
+import type { Stance } from '../content/combat'
 import type { UnitId } from '../content/units'
 import type { HudStats } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
+import type { Axial } from '../shared/hex'
+import { AlertStack } from './AlertStack'
 import { BuildMenu } from './BuildMenu'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { Minimap } from './Minimap'
 import { Notice } from './Notice'
 import { ProductionPanel } from './ProductionPanel'
 import { ResourceBar } from './ResourceBar'
@@ -14,6 +18,11 @@ export interface HudActions {
   onBuild(building: BuildingId): void
   onCancelPlacement(): void
   onProduce(unit: UnitId): void
+  onResearch(): void
+  onStop(): void
+  onStance(stance: Stance): void
+  onAttackMove(): void
+  onFocus(tile: Axial): void
 }
 
 type HudProps = HudStats & HudActions
@@ -28,10 +37,20 @@ export const Hud = ({
   selectedBuilding,
   placing,
   notice,
+  alerts,
+  attackMoveArmed,
+  map,
+  minimap,
+  campColors,
   onRotate,
   onBuild,
   onCancelPlacement,
   onProduce,
+  onResearch,
+  onStop,
+  onStance,
+  onAttackMove,
+  onFocus,
 }: HudProps) => {
   const { t } = useI18n()
   const bodyName = t.bodies[bodyId as keyof typeof t.bodies] ?? bodyId
@@ -57,15 +76,35 @@ export const Hud = ({
           </div>
         </header>
       </div>
+      <AlertStack alerts={alerts} />
       {activeNotice && <Notice reason={activeNotice.reason} />}
       <div className="bottom-row">
         {selectedBuilding && camp ? (
-          <ProductionPanel building={selectedBuilding} camp={camp} onProduce={onProduce} />
+          <ProductionPanel building={selectedBuilding} camp={camp} onProduce={onProduce} onResearch={onResearch} />
         ) : (
-          <SelectionPanel units={selectedUnits} />
+          <SelectionPanel
+            units={selectedUnits}
+            attackMoveArmed={attackMoveArmed}
+            onStop={onStop}
+            onStance={onStance}
+            onAttackMove={onAttackMove}
+          />
         )}
         <footer className="panel help">{t.hud.help}</footer>
-        <BuildMenu ore={camp?.ore ?? 0} crystal={camp?.crystal ?? 0} placing={placing} onBuild={onBuild} onCancel={onCancelPlacement} />
+        <div className="side-column">
+          <Minimap map={map} data={minimap} campColors={campColors} onFocus={onFocus} />
+          {camp && (
+            <BuildMenu
+              ore={camp.ore}
+              crystal={camp.crystal}
+              factionId={camp.factionId}
+              tier={camp.tier}
+              placing={placing}
+              onBuild={onBuild}
+              onCancel={onCancelPlacement}
+            />
+          )}
+        </div>
       </div>
     </div>
   )

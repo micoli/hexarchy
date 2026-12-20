@@ -1,13 +1,15 @@
+export type AbilityId = 'zone-shield'
+
 export interface FactionDef {
   id: string
-  // Signature abilities arrive with milestone 4 and later; the roster only needs the names for now.
-  abilities: readonly string[]
+  // Only the passive signature ability of the first Faction exists for now; the others stay empty entries.
+  abilities: readonly AbilityId[]
 }
 
 export const FACTIONS = [
   { id: 'aerians', abilities: [] },
   { id: 'artillerists', abilities: [] },
-  { id: 'guardians', abilities: [] },
+  { id: 'guardians', abilities: ['zone-shield'] },
   { id: 'illusionists', abilities: [] },
   { id: 'burrowers', abilities: [] },
   { id: 'swarm', abilities: [] },

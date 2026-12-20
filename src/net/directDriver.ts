@@ -13,8 +13,8 @@ export const createDirectDriver = (onFrame: (frame: SimFrame) => void): DirectDr
   let reported = 0
   const driver: DirectDriver = {
     simulation: null,
-    start: ({ world, duration, replay }) => {
-      const sim = createSimulation({ world, preset: MATCH_PRESETS[duration] })
+    start: ({ world, camps, duration, replay }) => {
+      const sim = createSimulation({ world, camps, preset: MATCH_PRESETS[duration] })
       replayOrders(sim, replay.orders, replay.untilTick)
       sim.drainEvents()
       reported = sim.orderLog.length

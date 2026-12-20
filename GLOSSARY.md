@@ -54,6 +54,22 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Brouillard de guerre** : Zone de la carte non visible par un Camp ; la visibilité dépend de la portée de vision de ses unités.
 
+**Stance** : Posture d'une unité de combat. Agressif : poursuit et attaque les ennemis à portée de vision. Défensif : ne tire que sur ce qui entre à portée, sans quitter sa position.
+
+**A-move** : Déplacement qui engage automatiquement tout ennemi rencontré en chemin (touche F puis clic).
+
+**Palier** : Niveau technologique d'un Camp (1 à 3). Monter de Palier se recherche au QG contre Minerai et Cristal ; il débloque unités et bâtiments.
+
+**Élite** : Unité de haut Palier payée en Minerai et Cristal ; chaque Camp en aligne trois au maximum.
+
+**Danger environnemental** : Zone d'environ 4 Cases, annoncée 30 s à l'avance par une Alerte, active ~20 s avec dégâts continus. Sa position vient de la Seed.
+
+**Alerte** : Message ambre du HUD (attaque sur le QG, Danger imminent). L'ambre est réservé aux Alertes.
+
+**Bot** : Camp piloté par la simulation avec les règles d'un Joueur (il ne voit que son Brouillard). Trois difficultés : vitesse d'expansion, agressivité, précision du micro.
+
+**Victoire aux points** : À la fin du temps de partie, le Camp au plus haut score gagne : Cristal extrait 40 %, territoire (Cases de la Zone d'influence) 30 %, unités détruites 20 %, bâtiments complets vivants 10 %. Égalité : pas de vainqueur.
+
 **Tir indirect** : Attaque d'artillerie qui ignore la ligne de vue, avec dégâts de zone et portée minimale.
 
 **Bouclier** : Couche de PV supplémentaire qui se régénère hors combat. Existe au niveau d'une unité et au niveau d'une zone (générateur protégeant les Cases adjacentes). Faible au cinétique, fort à l'explosif.
@@ -108,13 +124,13 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Couleur de Camp** : Couleur unique d'un Camp dans une partie. Deux joueurs peuvent jouer la même Faction, jamais la même couleur.
 
-**Away** : Joueur dont la connexion est perdue et dont la place est gardée. Après 60 s de partie, son Camp passe sous Bot de base (il garde le Camp en vie, sans plus) ; il reprend la main à son retour. Au Lobby, il quitte simplement la liste.
+**Away** : Joueur dont la connexion est perdue et dont la place est gardée. Après 60 s de partie, son Camp passe sous un vrai Bot (difficulté normale) ; il reprend la main à son retour. Au Lobby, il quitte simplement la liste.
 
 **Lien de reprise** : Lien personnel ou QR (il contient le jeton de la place) permettant de retrouver sa place depuis n'importe quel appareil ; le partager donne la place, et l'ouvrir ailleurs prend la place de l'ancien appareil.
 
 **Send rate** : Fréquence à laquelle l'Hôte met à jour un Joueur (10, 5 ou 2,5 Instantanés par seconde), réduite vite si sa connexion est lente et regagnée lentement.
 
-**Instantané** : État de la partie envoyé à un Joueur, filtré par son Brouillard de guerre (pas encore filtré : `snapshotFor` renvoie l'état complet).
+**Instantané** : État de la partie envoyé à un Joueur, filtré par son Brouillard de guerre : un Invité ne reçoit ni les unités ni les bâtiments ennemis hors de sa vision. Un Spectateur éliminé reçoit l'état complet.
 
 **Sauvegarde locale** : Copie de la dernière partie que l'Hôte garde sur son appareil (24 h, une par Code de partie) : réglages, roster, jetons et journal des Ordres, d'où il peut la Reprendre.
 

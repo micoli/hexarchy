@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useHudStore } from '../game/hudStore'
 import { closeConnection, selfPlayerOf, useSessionStore } from '../game/sessionStore'
 import { useI18n } from '../i18n/language'
 import { inviteLink, resumeLink } from '../net/codes'
@@ -9,6 +10,7 @@ import { GameScreen } from './GameScreen'
 import { InviteDialog } from './InviteDialog'
 import { LobbyModal } from './LobbyModal'
 import type { LobbyActions } from './lobbyActions'
+import { OutcomePanel } from './OutcomePanel'
 import { ResumeLinkDialog } from './ResumeLinkDialog'
 import { RosterPanel } from './RosterPanel'
 import { SessionMenu } from './SessionMenu'
@@ -38,6 +40,8 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
   const { t } = useI18n()
   const { room, selfId, error, awaySince } = useSessionStore()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const outcome = useHudStore((state) => state.outcome)
+  const [dismissedOutcome, setDismissedOutcome] = useState(false)
   const seconds = useSecondsSince(awaySince)
   const self = selfPlayerOf(room, selfId)
   const spectating = self?.role === 'spectator' || self?.eliminated === true
@@ -70,6 +74,16 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
                 <ChatPanel messages={room.chat} onSend={(text) => connection.session.act({ kind: 'chat', text })} />
               </div>
               {spectating && <SpectatorBanner eliminated={self?.eliminated === true} />}
+              {outcome && !dismissedOutcome && (
+                <OutcomePanel
+                  outcome={outcome}
+                  selfCamp={spectating ? null : (self?.camp ?? null)}
+                  camps={room.players
+                    .filter((player) => player.camp !== null)
+                    .map((player) => ({ camp: player.camp!, name: player.name, colorIndex: player.colorIndex }))}
+                  onClose={() => setDismissedOutcome(true)}
+                />
+              )}
             </>
           )}
         </>

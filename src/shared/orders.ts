@@ -1,6 +1,10 @@
 import type { BuildingId } from '../content/buildings'
+import type { Stance } from '../content/combat'
+import type { BotDifficulty } from '../content/netRules'
 import type { UnitId } from '../content/units'
 import type { Axial } from './hex'
+
+export type TargetKind = 'unit' | 'building'
 
 export type Order =
   | { kind: 'move'; unitIds: readonly number[]; target: Axial }
@@ -8,6 +12,13 @@ export type Order =
   | { kind: 'build'; unitId: number; building: BuildingId; tile: Axial }
   | { kind: 'produce'; buildingId: number; unit: UnitId }
   | { kind: 'rally'; buildingId: number; tile: Axial }
+  | { kind: 'attack'; unitIds: readonly number[]; targetKind: TargetKind; targetId: number }
+  | { kind: 'amove'; unitIds: readonly number[]; target: Axial }
+  | { kind: 'stop'; unitIds: readonly number[] }
+  | { kind: 'stance'; unitIds: readonly number[]; stance: Stance }
+  | { kind: 'research' }
+  // Host-only: hands a Camp to a Bot of the given difficulty, or back to its human. Logged so that a replay agrees.
+  | { kind: 'control'; bot: BotDifficulty | null }
 
 export interface TimedOrder {
   tick: number
@@ -24,6 +35,9 @@ export type RejectReason =
   | 'queue-full'
   | 'population-cap'
   | 'not-built'
+  | 'elite-cap'
+  | 'max-tier'
+  | 'research-busy'
 
 export interface SimEvent {
   tick: number

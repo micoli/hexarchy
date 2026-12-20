@@ -1,15 +1,18 @@
 import { BUILDINGS, type BuildingId } from '../content/buildings'
 import { CAMP_COLORS } from '../content/campColors'
+import type { Stance } from '../content/combat'
 import type { UnitId } from '../content/units'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
+import { decodeBits } from '../shared/bits'
 import { TICK_DURATION_MS } from '../shared/constants'
 import { type Axial, axialToWorld, hexDistance, hexEquals } from '../shared/hex'
 import type { LobbySettings, RoomState } from '../shared/lobby'
 import type { Order, SimEvent } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
 import type { GeneratedWorld } from '../sim/worldGenerator'
+import { type AlertState, currentAlerts, INITIAL_ALERT_STATE, nextAlertState } from './alerts'
 import { attachCameraInput } from './cameraInput'
-import { INITIAL_HUD, type UnitCount, useHudStore } from './hudStore'
+import { INITIAL_HUD, type MinimapData, type SelectedUnit, useHudStore } from './hudStore'
 import { type LiveFrame, subscribeFrames } from './sessionStore'
 
 const HUD_UPDATE_EVERY_TICKS = 2
@@ -23,6 +26,11 @@ export interface GameSession {
   startPlacement(building: BuildingId): void
   cancelPlacement(): void
   produce(unit: UnitId): void
+  research(): void
+  stop(): void
+  setStance(stance: Stance): void
+  armAttackMove(): void
+  focus(tile: Axial): void
   applyRoom(room: RoomState): void
   dispose(): void
 }
@@ -34,6 +42,8 @@ export interface GameSessionOptions {
   preview: Snapshot
   // The local Camp, or null for a Spectateur who cannot give Orders.
   getCamp(): number | null
+  // A Spectateur, or a Camp that fell, sees the whole map and gets no HQ alerts.
+  isWatching(): boolean
   sendOrder(order: Order): void
   sendPing(tile: Axial): void
 }
@@ -46,7 +56,7 @@ interface Selection {
 const EMPTY_SELECTION: Selection = { units: [], buildingId: null }
 
 export const startGameSession = (canvas: HTMLCanvasElement, options: GameSessionOptions): GameSession => {
-  const { world, settings, getCamp, sendOrder, sendPing } = options
+  const { world, settings, getCamp, isWatching, sendOrder, sendPing } = options
   let renderer: GameRenderer | null = null
   let selection = EMPTY_SELECTION
   let placing: BuildingId | null = null
@@ -55,19 +65,30 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let focusedOnHq = false
   let noticeUntil = 0
   let dragStart: { x: number; y: number } | null = null
+  let alertState: AlertState = INITIAL_ALERT_STATE
+  let attackMoveArmed = false
+  let campColors: number[] = []
+  let fogKey = ''
+  let fogVisible: Uint8Array | null = null
+  let fogExplored: Uint8Array | null = null
   const cleanups: (() => void)[] = []
 
-  useHudStore.setState({ ...INITIAL_HUD, seed: settings.seed, bodyId: settings.bodyId, duration: settings.duration, selectionRect: null })
+  useHudStore.setState({
+    ...INITIAL_HUD,
+    seed: settings.seed,
+    bodyId: settings.bodyId,
+    duration: settings.duration,
+    map: world.map,
+    selectionRect: null,
+  })
 
   const ownUnits = () => latest.units.filter((unit) => unit.camp === getCamp())
   const ownBuildingAt = (tile: Axial) => latest.buildings.find((building) => building.camp === getCamp() && hexEquals(building.tile, tile))
 
   const publishSelection = () => {
-    const counts = new Map<UnitId, number>()
-    for (const unit of latest.units) {
-      if (selection.units.includes(unit.id)) counts.set(unit.kind, (counts.get(unit.kind) ?? 0) + 1)
-    }
-    const selectedUnits: UnitCount[] = [...counts].map(([kind, count]) => ({ kind, count }))
+    const selectedUnits: SelectedUnit[] = latest.units
+      .filter((unit) => selection.units.includes(unit.id))
+      .map(({ id, kind, hp, shield, stance }) => ({ id, kind, hp, shield, stance }))
     const selectedBuilding = latest.buildings.find((building) => building.id === selection.buildingId) ?? null
     useHudStore.setState({ selectedUnits, selectedBuilding })
   }
@@ -84,8 +105,42 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     useHudStore.setState({ placing: building })
   }
 
+  const fogFor = (game: Snapshot) => {
+    const camp = getCamp()
+    const entry = camp === null || isWatching() ? null : game.fog[camp]
+    if (!entry) {
+      fogKey = ''
+      fogVisible = fogExplored = null
+      return
+    }
+    const key = entry.visible + entry.explored
+    if (key === fogKey) return
+    fogKey = key
+    const tiles = world.map.terrains.length
+    fogVisible = decodeBits(entry.visible, tiles)
+    fogExplored = decodeBits(entry.explored, tiles)
+  }
+
+  const minimapOf = (game: Snapshot): MinimapData => ({
+    dots: [
+      ...game.units.map((unit) => ({ camp: unit.camp, tile: unit.tile, building: false })),
+      ...game.buildings.map((building) => ({ camp: building.camp, tile: building.tile, building: true })),
+    ],
+    deposits: game.deposits.map((deposit) => deposit.tile),
+    visible: fogVisible,
+    explored: fogExplored,
+    hazards: game.hazards.map(({ tile, radius, phase }) => ({ tile, radius, phase })),
+  })
+
   const publishStats = (notice: SimEvent | undefined) => {
-    const state: Partial<ReturnType<typeof useHudStore.getState>> = { tick: latest.tick, camp: latest.camps[getCamp() ?? -1] ?? null }
+    alertState = nextAlertState(alertState, latest, getCamp())
+    const state: Partial<ReturnType<typeof useHudStore.getState>> = {
+      tick: latest.tick,
+      camp: latest.camps[getCamp() ?? -1] ?? null,
+      alerts: currentAlerts(alertState, latest, isWatching()),
+      minimap: minimapOf(latest),
+      outcome: latest.outcome,
+    }
     if (notice) {
       noticeUntil = latest.tick + NOTICE_TICKS
       state.notice = { reason: notice.reason, untilTick: noticeUntil }
@@ -105,6 +160,40 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const builder = selectedWorker ?? nearestWorker(tile)
     if (builder) sendOrder({ kind: 'build', unitId: builder.id, building: placing, tile })
     setPlacing(null)
+  }
+
+  const setAttackMoveArmed = (armed: boolean) => {
+    attackMoveArmed = armed
+    useHudStore.setState({ attackMoveArmed: armed })
+  }
+
+  const armAttackMove = () => {
+    if (getCamp() === null || selection.units.length === 0) return
+    setAttackMoveArmed(!attackMoveArmed)
+  }
+
+  const stopSelection = () => {
+    if (selection.units.length > 0 && getCamp() !== null) sendOrder({ kind: 'stop', unitIds: selection.units })
+  }
+
+  const setSelectionStance = (stance: Stance) => {
+    if (selection.units.length > 0 && getCamp() !== null) sendOrder({ kind: 'stance', unitIds: selection.units, stance })
+  }
+
+  const toggleStance = () => {
+    const mine = latest.units.filter((unit) => selection.units.includes(unit.id))
+    if (mine.length === 0) return
+    setSelectionStance(mine.every((unit) => unit.stance === 'aggressive') ? 'defensive' : 'aggressive')
+  }
+
+  const enemyAt = (event: MouseEvent): { kind: 'unit' | 'building'; id: number } | null => {
+    const camp = getCamp()
+    const unitId = renderer!.pickUnit(event.clientX, event.clientY)
+    const unit = latest.units.find((candidate) => candidate.id === unitId)
+    if (unit && unit.camp !== camp) return { kind: 'unit', id: unit.id }
+    const tile = renderer!.pickTile(event.clientX, event.clientY)
+    const building = tile ? latest.buildings.find((candidate) => candidate.camp !== camp && hexEquals(candidate.tile, tile)) : undefined
+    return building ? { kind: 'building', id: building.id } : null
   }
 
   const onPointerDown = (event: PointerEvent) => {
@@ -153,6 +242,13 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       if (tile) placeBuilding(tile)
       return
     }
+    if (attackMoveArmed && !dragged) {
+      const tile = renderer.pickTile(event.clientX, event.clientY)
+      setAttackMoveArmed(false)
+      if (!tile || selection.units.length === 0) return
+      renderer.showMarker(tile)
+      return sendOrder({ kind: 'amove', unitIds: selection.units, target: tile })
+    }
     if (!dragged) return clickSelect(event)
     const own = new Set(ownUnits().map((unit) => unit.id))
     select({
@@ -164,6 +260,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault()
     if (placing) return setPlacing(null)
+    if (attackMoveArmed) return setAttackMoveArmed(false)
     if (!renderer || getCamp() === null) return
     const tile = renderer.pickTile(event.clientX, event.clientY)
     if (!tile) return
@@ -173,13 +270,21 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     }
     if (selection.units.length === 0) return
     renderer.showMarker(tile)
+    const enemy = enemyAt(event)
+    if (enemy) return sendOrder({ kind: 'attack', unitIds: selection.units, targetKind: enemy.kind, targetId: enemy.id })
     const deposit = latest.deposits.find((candidate) => hexEquals(candidate.tile, tile))
     if (deposit) return sendOrder({ kind: 'collect', unitIds: selection.units, depositId: deposit.id })
     sendOrder({ kind: 'move', unitIds: selection.units, target: tile })
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.code === 'Escape') setPlacing(null)
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+    if (event.code === 'Escape') {
+      setPlacing(null)
+      setAttackMoveArmed(false)
+    } else if (event.code === 'KeyF') armAttackMove()
+    else if (event.code === 'KeyX') stopSelection()
+    else if (event.code === 'KeyG') toggleStance()
   }
 
   const focusOwnHq = () => {
@@ -194,6 +299,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const onFrame = ({ game, events, receivedAt }: LiveFrame) => {
     latest = game
     focusOwnHq()
+    fogFor(game)
+    renderer?.setFog(fogVisible, fogExplored)
     renderer?.setSnapshot(game, receivedAt)
     const rejected = events.find((event) => event.kind === 'rejected' && event.tick > lastEventTick)
     if (rejected) lastEventTick = rejected.tick
@@ -226,6 +333,14 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     rotate: (direction) => renderer?.camera.rotate(direction),
     startPlacement: (building) => setPlacing(BUILDINGS[building].buildable ? building : null),
     cancelPlacement: () => setPlacing(null),
+    research: () => sendOrder({ kind: 'research' }),
+    stop: stopSelection,
+    setStance: setSelectionStance,
+    armAttackMove,
+    focus: (tile) => {
+      const { x, z } = axialToWorld(tile)
+      renderer?.camera.focus(x, z)
+    },
     applyRoom: (room) => {
       const colors: number[] = []
       room.players
@@ -233,6 +348,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
         .forEach((player, index) => {
           colors[player.camp ?? index] = player.colorIndex >= 0 ? player.colorIndex : index % CAMP_COLORS.length
         })
+      campColors = colors.map((index) => CAMP_COLORS[index % CAMP_COLORS.length]!)
+      useHudStore.setState({ campColors })
       renderer?.setCampColors(colors)
       renderer?.setPings(room.pings.map((ping) => ping.tile))
     },

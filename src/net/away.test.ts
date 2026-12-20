@@ -48,8 +48,32 @@ describe('Away', () => {
     const units = net.drivers[0]!.simulation!.snapshot().units.filter((unit) => unit.camp === 1)
     host.match.submitOrder(playerNamed(host, 'Alice').id, net.order(units.map((unit) => unit.id)))
     net.advanceGame(2)
-    expect(net.drivers[0]!.simulation!.orderLog).toHaveLength(0)
+    expect(net.drivers[0]!.simulation!.orderLog.filter((entry) => entry.order.kind === 'move')).toHaveLength(0)
     expect(guest.state.current.error).toBe('hostAway')
+  })
+
+  it('has a real Bot play for an absent Camp, and hands the Camp back on return', () => {
+    const { net, host } = startGame()
+    net.hub.disconnect('g1')
+    net.step(Math.floor(AWAY_TO_BOT_MS / 100) + 2)
+    const sim = net.drivers[0]!.simulation!
+    const buildingsOf = () => sim.snapshot().buildings.filter((building) => building.camp === 1).length
+    const before = buildingsOf()
+    net.advanceGame(900)
+    expect(buildingsOf()).toBeGreaterThan(before)
+    expect(sim.orderLog.map((entry) => entry.order.kind)).toContain('control')
+    net.hub.reconnect('g1')
+    net.step(3)
+    expect(playerNamed(host, 'Alice').controller).toBe('human')
+    net.advanceGame(1)
+    expect(sim.orderLog.filter((entry) => entry.order.kind === 'control')).toHaveLength(2)
+  })
+
+  it('refuses a control Order from a player: only the Hôte hands Camps to Bots', () => {
+    const { net, host } = startGame()
+    host.match.submitOrder(playerNamed(host, 'Alice').id, { kind: 'control', bot: 'hard' })
+    net.advanceGame(2)
+    expect(net.drivers[0]!.simulation!.orderLog).toHaveLength(0)
   })
 
   it('lets the owner of a Lien de reprise take the place from another device', () => {

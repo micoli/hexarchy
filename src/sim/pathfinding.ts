@@ -1,5 +1,5 @@
 import { MIN_MOVE_COST, TERRAINS } from '../content/terrains'
-import { type Axial, HEX_DIRECTIONS, hexDistance } from '../shared/hex'
+import { type Axial, HEX_DIRECTIONS, hexDistance, hexRing } from '../shared/hex'
 import { type HexMap, tileAt, tileIndex } from '../shared/hexMap'
 
 interface QueueEntry {
@@ -99,7 +99,7 @@ export const nearestPassableTiles = (map: HexMap, center: Axial, count: number, 
   const found: Axial[] = []
   const maxRadius = map.width + map.height
   for (let radius = 0; radius <= maxRadius && found.length < count; radius++) {
-    for (const tile of ring(center, radius)) {
+    for (const tile of hexRing(center, radius)) {
       const index = tileIndex(map, tile)
       if (index < 0 || !isPassable(map, index) || isBlocked(index)) continue
       found.push(tile)
@@ -107,19 +107,4 @@ export const nearestPassableTiles = (map: HexMap, center: Axial, count: number, 
     }
   }
   return found
-}
-
-const ring = (center: Axial, radius: number): Axial[] => {
-  if (radius === 0) return [center]
-  const tiles: Axial[] = []
-  let q = center.q + HEX_DIRECTIONS[4]!.q * radius
-  let r = center.r + HEX_DIRECTIONS[4]!.r * radius
-  for (const direction of HEX_DIRECTIONS) {
-    for (let step = 0; step < radius; step++) {
-      tiles.push({ q, r })
-      q += direction.q
-      r += direction.r
-    }
-  }
-  return tiles
 }

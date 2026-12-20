@@ -1,15 +1,21 @@
 import {
   AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
   IcosahedronGeometry,
   InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
   MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  PlaneGeometry,
   Quaternion,
   Raycaster,
   RingGeometry,
@@ -20,10 +26,11 @@ import {
 } from 'three'
 import { BUILDINGS, type BuildingId } from '../content/buildings'
 import { CAMP_COLORS } from '../content/campColors'
-import type { UnitId } from '../content/units'
+import { UNITS, type UnitId } from '../content/units'
 import { type Axial, axialToWorld, worldToAxial } from '../shared/hex'
 import { type HexMap, mapCenter, tileIndex } from '../shared/hexMap'
-import type { Snapshot } from '../shared/snapshot'
+import type { HazardSnapshot, Snapshot } from '../shared/snapshot'
+import { buildFogMesh, setFogLevels } from './fogMesh'
 import { lerp, unitTilePosition } from './interpolation'
 import { createIsoCamera, type IsoCamera } from './isoCamera'
 import { buildTerrainMesh, tileHeight } from './terrainMesh'
@@ -40,11 +47,27 @@ const MARKER_DURATION_MS = 700
 const UNFINISHED_SHADE = 0.45
 const DEPOSIT_FULL_AMOUNT = 1500
 const DEPOSIT_COLORS = { ore: 0x8fb4a3, crystal: 0xb48cff }
+const AIR_LIFT = 1.5
+const BAR_WIDTH = 0.9
+const BAR_HEIGHT = 0.09
+const BAR_COLORS = { hp: 0x7df9ff, hpLow: 0xff6b6b, shield: 0x4d8dff, back: 0x021018 }
+const LOW_HP = 0.3
+const MAX_SHOTS = 128
+const SHOT_VISIBLE_MS = 180
+const INDIRECT_SHOT_COLOR = 0xffffff
+const HAZARD_ALERT_COLOR = 0xffb347
+const HAZARD_ACTIVE_COLOR = 0xff6a2b
+const HEX_WIDTH = Math.sqrt(3)
+const MAX_HAZARDS = 4
 
 const UNIT_LOOK: Record<UnitId, { radius: number; height: number }> = {
   worker: { radius: 0.7, height: 0.75 },
   infantry: { radius: 1, height: 1 },
   shooter: { radius: 0.85, height: 1.25 },
+  mortar: { radius: 1.1, height: 0.8 },
+  drone: { radius: 0.6, height: 0.5 },
+  titan: { radius: 1.5, height: 1.9 },
+  warden: { radius: 1.1, height: 1.35 },
 }
 
 const BUILDING_LOOK: Record<BuildingId, { radius: number; height: number }> = {
@@ -52,6 +75,7 @@ const BUILDING_LOOK: Record<BuildingId, { radius: number; height: number }> = {
   refinery: { radius: 0.8, height: 0.9 },
   barracks: { radius: 0.9, height: 0.7 },
   generator: { radius: 0.6, height: 1.25 },
+  shieldGenerator: { radius: 0.7, height: 1.1 },
 }
 
 export interface RenderSelection {
@@ -62,6 +86,8 @@ export interface RenderSelection {
 export interface GameRenderer {
   camera: IsoCamera
   setSnapshot(snapshot: Snapshot, receivedAt: number): void
+  // Null when the whole map is shown.
+  setFog(visible: Uint8Array | null, explored: Uint8Array | null): void
   setCampColors(colorIndexes: readonly number[]): void
   setPings(tiles: readonly Axial[]): void
   setSelection(selection: RenderSelection): void
@@ -93,11 +119,10 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
 
   const terrain = buildTerrainMesh(map)
   scene.add(terrain)
+  const fog = buildFogMesh(map)
+  scene.add(fog.mesh)
 
-  const instanced = (
-    geometry: CylinderGeometry | IcosahedronGeometry | RingGeometry,
-    material: MeshLambertMaterial | MeshBasicMaterial,
-  ) => {
+  const instanced = (geometry: BufferGeometry, material: MeshLambertMaterial | MeshBasicMaterial) => {
     const mesh = new InstancedMesh(geometry, material, MAX_INSTANCES)
     mesh.count = 0
     mesh.frustumCulled = false
@@ -109,6 +134,40 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   const buildingMesh = instanced(new CylinderGeometry(0.5, 0.55, 1, 6), new MeshLambertMaterial())
   const depositMesh = instanced(new IcosahedronGeometry(0.4), new MeshLambertMaterial())
   const selectionMesh = instanced(flatRing(0.5, 0.62), new MeshBasicMaterial({ color: SELECTION_COLOR }))
+
+  const barBackMesh = instanced(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ color: BAR_COLORS.back, depthTest: false, transparent: true }),
+  )
+  const barFillMesh = instanced(new PlaneGeometry(1, 1), new MeshBasicMaterial({ depthTest: false }))
+  barBackMesh.renderOrder = 10
+  barFillMesh.renderOrder = 11
+
+  const shotPositions = new Float32Array(MAX_SHOTS * 6)
+  const shotColors = new Float32Array(MAX_SHOTS * 6)
+  const shotGeometry = new BufferGeometry()
+  shotGeometry.setAttribute('position', new BufferAttribute(shotPositions, 3))
+  shotGeometry.setAttribute('color', new BufferAttribute(shotColors, 3))
+  shotGeometry.setDrawRange(0, 0)
+  const shotLines = new LineSegments(shotGeometry, new LineBasicMaterial({ vertexColors: true }))
+  shotLines.frustumCulled = false
+  scene.add(shotLines)
+
+  const hazardFills: Mesh[] = []
+  const hazardRings: Mesh[] = []
+  for (let i = 0; i < MAX_HAZARDS; i++) {
+    const fill = new Mesh(
+      new CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false }),
+    )
+    const ring = new Mesh(flatRing(0.94, 1), new MeshBasicMaterial({ transparent: true, depthWrite: false }))
+    fill.visible = false
+    ring.visible = false
+    scene.add(fill, ring)
+    hazardFills.push(fill)
+    hazardRings.push(ring)
+  }
+  let hazards: readonly HazardSnapshot[] = []
 
   const pingMesh = instanced(flatRing(0.55, 0.7), new MeshBasicMaterial({ color: PING_COLOR }))
   let pingTiles: readonly Axial[] = []
@@ -134,9 +193,12 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
   const rotation = new Quaternion()
   const scale = new Vector3(1, 1, 1)
   const position = new Vector3()
+  const right = new Vector3()
+  const barRotation = new Quaternion()
+  let barCount = 0
   const color = new Color()
 
-  let snapshot: Snapshot = { tick: 0, camps: [], units: [], buildings: [], deposits: [] }
+  let snapshot: Snapshot = { tick: 0, camps: [], units: [], buildings: [], deposits: [], fog: [], shots: [], hazards: [], outcome: null }
   let receivedAt = performance.now()
   let tickDuration = 100
   let selectedUnits = new Set<number>()
@@ -167,6 +229,74 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
 
+  const placeBar = (x: number, y: number, z: number, ratio: number, fill: number | null) => {
+    scale.set(BAR_WIDTH + 0.04, BAR_HEIGHT + 0.04, 1)
+    barBackMesh.setMatrixAt(barCount, matrix.compose(position.set(x, y, z), barRotation, scale))
+    if (fill !== null) {
+      const width = BAR_WIDTH * Math.max(ratio, 0.02)
+      right
+        .set(1, 0, 0)
+        .applyQuaternion(barRotation)
+        .multiplyScalar(-(BAR_WIDTH - width) / 2)
+      scale.set(width, BAR_HEIGHT, 1)
+      barFillMesh.setMatrixAt(barCount, matrix.compose(position.set(x + right.x, y + right.y + 0.001, z + right.z), barRotation, scale))
+      barFillMesh.setColorAt(barCount, color.setHex(fill))
+    } else {
+      scale.set(0, 0, 0)
+      barFillMesh.setMatrixAt(barCount, matrix.compose(position, barRotation, scale))
+    }
+    scale.set(1, 1, 1)
+    barCount += 1
+  }
+
+  // Health and shield bars only show on hurt or selected entities, to keep a big army readable.
+  const drawBars = (x: number, y: number, z: number, hp: number, shield: number | null, selected: boolean) => {
+    if (barCount >= MAX_INSTANCES - 2) return
+    const hurt = hp < 1 || (shield !== null && shield < 1)
+    if (!hurt && !selected) return
+    placeBar(x, y, z, hp, hp < LOW_HP ? BAR_COLORS.hpLow : BAR_COLORS.hp)
+    if (shield !== null) placeBar(x, y + BAR_HEIGHT * 2.2, z, shield, BAR_COLORS.shield)
+  }
+
+  const updateShots = (now: number) => {
+    const age = now - receivedAt
+    const shots = age < SHOT_VISIBLE_MS ? snapshot.shots.slice(0, MAX_SHOTS) : []
+    shots.forEach((shot, i) => {
+      const from = axialToWorld(shot.from)
+      const to = axialToWorld(shot.to)
+      const lift = (tile: Axial) => groundAt(tile) + 0.7
+      shotPositions.set([from.x, lift(shot.from), from.z, to.x, lift(shot.to), to.z], i * 6)
+      color.setHex(shot.indirect ? INDIRECT_SHOT_COLOR : campColor(shot.camp))
+      shotColors.set([color.r, color.g, color.b, color.r, color.g, color.b], i * 6)
+    })
+    shotGeometry.setDrawRange(0, shots.length * 2)
+    shotGeometry.attributes.position!.needsUpdate = true
+    shotGeometry.attributes.color!.needsUpdate = true
+  }
+
+  const updateHazards = (now: number) => {
+    hazardFills.forEach((fill, i) => {
+      const ring = hazardRings[i]!
+      const hazard = hazards[i]
+      fill.visible = ring.visible = hazard !== undefined
+      if (!hazard) return
+      const { x, z } = axialToWorld(hazard.tile)
+      const radius = (hazard.radius + 0.5) * HEX_WIDTH
+      const active = hazard.phase === 'active'
+      const hue = active ? HAZARD_ACTIVE_COLOR : HAZARD_ALERT_COLOR
+      ;(fill.material as MeshBasicMaterial).color.setHex(hue)
+      ;(ring.material as MeshBasicMaterial).color.setHex(hue)
+      fill.visible = active
+      const pulse = active ? 1 : 0.5 + 0.5 * Math.abs(Math.sin(now / 250))
+      ;(ring.material as MeshBasicMaterial).opacity = pulse
+      const y = groundAt(hazard.tile) + 0.08
+      fill.position.set(x, y, z)
+      ring.position.set(x, y + 0.01, z)
+      fill.scale.setScalar(radius)
+      ring.scale.setScalar(radius)
+    })
+  }
+
   const updateUnits = (alpha: number) => {
     const { units } = snapshot
     if (unitPositions.length < units.length * 3) unitPositions = new Float32Array(units.length * 3)
@@ -177,12 +307,22 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       const from = groundAt(unit.tile)
       const ground = lerp(from, unit.next ? groundAt(unit.next) : from, pose.progress)
       const look = UNIT_LOOK[unit.kind]
-      const y = ground + (UNIT_HEIGHT * look.height) / 2
+      const lift = UNITS[unit.kind].layer === 'air' ? AIR_LIFT : 0
+      const y = ground + lift + (UNIT_HEIGHT * look.height) / 2
       unitPositions[i * 3] = x
       unitPositions[i * 3 + 1] = y
       unitPositions[i * 3 + 2] = z
       place(unitMesh, i, x, y, z, look.radius, look.height, look.radius)
       unitMesh.setColorAt(i, color.setHex(campColor(unit.camp)))
+      const def = UNITS[unit.kind]
+      drawBars(
+        x,
+        y + (UNIT_HEIGHT * look.height) / 2 + 0.35,
+        z,
+        unit.hp / def.hp,
+        def.shield > 0 ? unit.shield / def.shield : null,
+        selectedUnits.has(unit.id),
+      )
       if (selectedUnits.has(unit.id)) place(selectionMesh, rings++, x, ground + 0.03, z, 1, 1, 1)
     })
     finish(unitMesh, units.length)
@@ -199,6 +339,15 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
       const height = look.height * (0.3 + 0.7 * total)
       place(buildingMesh, i, x, ground + height / 2, z, look.radius, height, look.radius)
       buildingMesh.setColorAt(i, color.setHex(campColor(building.camp)).multiplyScalar(building.complete ? 1 : UNFINISHED_SHADE))
+      const def = BUILDINGS[building.kind]
+      drawBars(
+        x,
+        ground + height + 0.4,
+        z,
+        building.hp / def.hp,
+        def.shield > 0 ? building.shield / def.shield : null,
+        building.id === selectedBuilding,
+      )
       if (building.id === selectedBuilding) place(selectionMesh, rings++, x, ground + 0.03, z, 1.7, 1, 1.7)
     })
     finish(buildingMesh, buildings.length)
@@ -237,8 +386,14 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     const deltaSeconds = Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
     iso.update(deltaSeconds)
+    barCount = 0
+    barRotation.copy(iso.camera.quaternion)
     const rings = updateBuildings(updateUnits(MathUtils.clamp((now - receivedAt) / tickDuration, 0, 1)))
     finish(selectionMesh, rings)
+    finish(barBackMesh, barCount)
+    finish(barFillMesh, barCount)
+    updateShots(now)
+    updateHazards(now)
     updateDeposits()
     updateMarker(now)
     updatePings(now)
@@ -257,6 +412,15 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     setSnapshot: (next, time) => {
       snapshot = next
       receivedAt = time
+      hazards = next.hazards
+    },
+    setFog: (visible, explored) => {
+      if (!visible || !explored) {
+        fog.mesh.visible = false
+        return
+      }
+      fog.mesh.visible = true
+      setFogLevels(fog, visible, explored)
     },
     setCampColors: (colorIndexes) => {
       campColorIndexes = colorIndexes
@@ -323,7 +487,9 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap): Game
     dispose: () => {
       renderer.setAnimationLoop(null)
       terrain.geometry.dispose()
-      for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh, pingMesh]) mesh.dispose()
+      for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh, pingMesh, barBackMesh, barFillMesh]) mesh.dispose()
+      fog.mesh.geometry.dispose()
+      shotGeometry.dispose()
       marker.geometry.dispose()
       ghost.geometry.dispose()
       renderer.dispose()

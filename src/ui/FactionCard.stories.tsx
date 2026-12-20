@@ -5,5 +5,5 @@ const meta: Meta<typeof FactionCard> = { component: FactionCard, args: { faction
 
 export default meta
 
-export const NoAbilityYet: StoryObj<typeof FactionCard> = {}
-export const WithAbilities: StoryObj<typeof FactionCard> = { args: { abilities: ['Dôme', 'Sursaut'] } }
+export const Guardians: StoryObj<typeof FactionCard> = { args: { abilities: ['zone-shield'] } }
+export const NoAbilityYet: StoryObj<typeof FactionCard> = { args: { factionId: 'swarm' } }

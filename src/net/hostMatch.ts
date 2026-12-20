@@ -13,6 +13,7 @@ import {
   PING_LIFETIME_MS,
   RECENT_EVENT_TICKS,
 } from '../content/netRules'
+import type { HexMap } from '../shared/hexMap'
 import type {
   ChatMessage,
   Controller,
@@ -31,6 +32,7 @@ import type { Order, SimEvent, TimedOrder } from '../shared/orders'
 import type { SimDriver, SimDriverFactory, SimFrame } from '../shared/simDriver'
 import type { Snapshot } from '../shared/snapshot'
 import { generateMatchWorld } from '../sim/matchWorld'
+import type { CampSetup } from '../sim/setup'
 import { snapshotFor, type Viewer } from './visibility'
 
 export const HOST_ID = 'host'
@@ -63,7 +65,6 @@ export interface HostMatchDeps {
 }
 
 const NO_COLOR = -1
-const PRODUCING_BUILDINGS = new Set(['hq', 'barracks'])
 
 const sanitizeName = (name: string) => name.trim().replace(/\s+/g, ' ').slice(0, NAME_MAX_LENGTH)
 
@@ -80,6 +81,7 @@ export class HostMatch {
   private nextPingId = 0
   private nextBotNumber = 0
   private driver: SimDriver | null = null
+  private map: HexMap | null = null
   private frame: SimFrame | null = null
   private log: TimedOrder[] = []
   private recentEvents: SimEvent[] = []
@@ -156,6 +158,7 @@ export class HostMatch {
     if (!member) return
     member.presence = 'connected'
     member.awaySince = null
+    if (member.controller === 'bot' && !member.isBot) this.handControl(member, null)
     member.controller = 'human'
     this.touch()
   }
@@ -175,6 +178,7 @@ export class HostMatch {
       if (member.presence !== 'away' || member.awaySince === null || member.controller === 'bot') continue
       if (this.phase !== 'playing' || now - member.awaySince < AWAY_TO_BOT_MS) continue
       member.controller = 'bot'
+      this.handControl(member, this.settings.botDifficulty)
       this.touch()
     }
     const alive = this.pings.filter((ping) => ping.expiresAt > now)
@@ -199,6 +203,7 @@ export class HostMatch {
     const member = this.find(id)
     if (this.phase !== 'playing' || !member || member.camp === null) return
     if (member.role !== 'player' || member.controller !== 'human' || member.eliminated) return
+    if (order.kind === 'control') return
     this.driver?.enqueue(order, member.camp)
     this.touch()
   }
@@ -229,7 +234,7 @@ export class HostMatch {
     return {
       selfId: id,
       room: this.room(spectating),
-      game: this.frame && this.phase === 'playing' ? snapshotFor(this.frame.snapshot, viewer) : null,
+      game: this.frame && this.map && this.phase === 'playing' ? snapshotFor(this.frame.snapshot, viewer, this.map) : null,
       events: this.recentEvents.filter((event) => event.camp === camp),
     }
   }
@@ -404,11 +409,28 @@ export class HostMatch {
     this.touch()
   }
 
+  private handControl(member: Member, bot: LobbySettings['botDifficulty'] | null) {
+    if (this.phase !== 'playing' || member.camp === null) return
+    this.driver?.enqueue({ kind: 'control', bot }, member.camp)
+  }
+
+  private campSetups(): CampSetup[] {
+    const setups: CampSetup[] = Array.from({ length: this.campCount }, () => ({ factionId: DEFAULT_FACTION_ID, bot: null }))
+    for (const member of this.members) {
+      if (member.camp === null || member.role !== 'player') continue
+      setups[member.camp] = { factionId: member.factionId, bot: member.isBot ? this.settings.botDifficulty : null }
+    }
+    return setups
+  }
+
   private startDriver(untilTick: number) {
     const { seed, bodyId, duration } = this.settings
+    const world = generateMatchWorld({ seed, bodyId, duration }, this.campCount)
+    this.map = world.map
     this.driver = this.deps.createDriver((frame) => this.receiveFrame(frame))
     this.driver.start({
-      world: generateMatchWorld({ seed, bodyId, duration }, this.campCount),
+      world,
+      camps: this.campSetups(),
       duration,
       replay: { orders: this.log, untilTick },
     })
@@ -449,8 +471,7 @@ export class HostMatch {
   private markEliminations(snapshot: Snapshot) {
     for (const member of this.members) {
       if (member.camp === null || member.eliminated) continue
-      const producing = snapshot.buildings.some((building) => building.camp === member.camp && PRODUCING_BUILDINGS.has(building.kind))
-      if (producing) continue
+      if (!snapshot.camps[member.camp]?.eliminated) continue
       member.eliminated = true
       this.touch()
     }

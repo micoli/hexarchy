@@ -1,12 +1,34 @@
 import { create } from 'zustand'
 import type { BuildingId } from '../content/buildings'
+import type { Stance } from '../content/combat'
 import type { UnitId } from '../content/units'
+import type { Axial } from '../shared/hex'
+import type { HexMap } from '../shared/hexMap'
 import type { RejectReason } from '../shared/orders'
-import type { BuildingSnapshot, CampSnapshot } from '../shared/snapshot'
+import type { BuildingSnapshot, CampSnapshot, Outcome } from '../shared/snapshot'
+import type { HudAlert } from './alerts'
 
-export interface UnitCount {
+export interface SelectedUnit {
+  id: number
   kind: UnitId
-  count: number
+  hp: number
+  shield: number
+  stance: Stance
+}
+
+export interface MinimapDot {
+  camp: number
+  tile: Axial
+  building: boolean
+}
+
+export interface MinimapData {
+  dots: MinimapDot[]
+  deposits: Axial[]
+  // Null when the whole map is visible (Spectateur).
+  visible: Uint8Array | null
+  explored: Uint8Array | null
+  hazards: { tile: Axial; radius: number; phase: 'alert' | 'active' }[]
 }
 
 export interface Notice {
@@ -20,10 +42,17 @@ export interface HudStats {
   bodyId: string
   duration: number
   camp: CampSnapshot | null
-  selectedUnits: UnitCount[]
+  selectedUnits: SelectedUnit[]
   selectedBuilding: BuildingSnapshot | null
   placing: BuildingId | null
   notice: Notice | null
+  alerts: HudAlert[]
+  // Left click will A-move the selection.
+  attackMoveArmed: boolean
+  map: HexMap | null
+  minimap: MinimapData | null
+  campColors: number[]
+  outcome: Outcome | null
 }
 
 export interface ScreenRect {
@@ -47,6 +76,12 @@ export const INITIAL_HUD: HudStats = {
   selectedBuilding: null,
   placing: null,
   notice: null,
+  alerts: [],
+  attackMoveArmed: false,
+  map: null,
+  minimap: null,
+  campColors: [],
+  outcome: null,
 }
 
 export const useHudStore = create<HudStoreState>(() => ({ ...INITIAL_HUD, selectionRect: null }))

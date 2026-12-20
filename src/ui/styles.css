@@ -148,6 +148,7 @@ body,
 }
 
 .chip:hover,
+.chip.active,
 .action:hover:not(:disabled),
 .action.active {
   border-color: var(--glow);
@@ -222,8 +223,16 @@ body,
   align-self: flex-end;
 }
 
-.alert {
+.alert-stack {
   align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  pointer-events: none;
+}
+
+.alert {
   pointer-events: none;
   border: 1px solid var(--alert);
   color: var(--alert);
@@ -600,4 +609,110 @@ fieldset {
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.notice {
+  align-self: center;
+  pointer-events: none;
+  border: 1px solid var(--glow);
+  color: var(--glow);
+  background: rgba(4, 16, 26, 0.85);
+  padding: 6px 22px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+}
+
+.value.big {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--glow);
+  text-shadow: 0 0 10px rgba(125, 249, 255, 0.45);
+}
+
+.stat .value.big {
+  font-size: 30px;
+}
+
+.side-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.minimap canvas {
+  display: block;
+  width: 168px;
+  height: 168px;
+  border: 1px solid var(--line);
+  background: rgba(2, 8, 14, 0.9);
+  cursor: crosshair;
+}
+
+.gauge {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: baseline;
+  margin-top: 4px;
+}
+
+.gauge .segments {
+  grid-column: 1 / -1;
+}
+
+.gauge.shield .segment.on {
+  background: #4d8dff;
+}
+
+.stance {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.selection .actions {
+  margin-top: 6px;
+}
+
+.research {
+  margin: 6px 0;
+}
+
+.tag {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.scores {
+  border-collapse: collapse;
+  width: 100%;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.scores th {
+  font-size: 11px;
+  color: var(--dim);
+  font-weight: normal;
+  text-align: right;
+  padding: 2px 10px;
+}
+
+.scores th:first-child,
+.scores td:first-child {
+  text-align: left;
+}
+
+.scores td {
+  text-align: right;
+  padding: 3px 10px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.scores tr.winner td {
+  color: var(--glow);
 }

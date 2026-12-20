@@ -10,6 +10,8 @@ import { isPassable } from './pathfinding'
 import { createRng, deriveSeed } from './rng'
 
 const DEPOSIT_STREAM = 2
+const HAZARD_STREAM = 3
+const TICKS_PER_MINUTE = 600
 
 export interface DepositPlacement {
   tile: Axial
@@ -17,10 +19,21 @@ export interface DepositPlacement {
   amount: number
 }
 
+export interface HazardPlan {
+  id: number
+  tile: Axial
+  radius: number
+  damagePerTick: number
+  alertTick: number
+  startTick: number
+  endTick: number
+}
+
 export interface GeneratedWorld {
   map: HexMap
   starts: Axial[]
   deposits: DepositPlacement[]
+  hazards: HazardPlan[]
 }
 
 export interface WorldGenConfig {
@@ -84,5 +97,35 @@ export const generateWorld = ({ seed, body, campCount, duration }: WorldGenConfi
     if (deposits.length > before) placed += 1
   }
 
-  return { map, starts, deposits }
+  return { map, starts, deposits, hazards: planHazards(seed, body, map, starts, duration) }
+}
+
+// Every Danger environnemental of the match is drawn from the Seed up front, so all peers announce the same ones.
+const planHazards = (seed: number, body: CelestialBodyDef, map: HexMap, starts: Axial[], duration: MatchDuration): HazardPlan[] => {
+  const { hazard } = body
+  const rng = createRng(deriveSeed(seed, HAZARD_STREAM))
+  const endOfMatch = duration * TICKS_PER_MINUTE
+  const plans: HazardPlan[] = []
+  for (let alertTick = hazard.firstAlertTick; alertTick < endOfMatch; alertTick += hazard.periodTicks) {
+    let tile = tileAt(map, rng.int(map.terrains.length))
+    for (let attempts = 0; attempts < 200; attempts++) {
+      const candidate = tileAt(map, rng.int(map.terrains.length))
+      const free = starts.every((start) => hexDistance(start, candidate) >= RULES.hazardMinStartDistance)
+      if (free && isPassable(map, tileIndex(map, candidate))) {
+        tile = candidate
+        break
+      }
+    }
+    const startTick = alertTick + hazard.alertTicks
+    plans.push({
+      id: plans.length,
+      tile,
+      radius: hazard.radius,
+      damagePerTick: hazard.damagePerTick,
+      alertTick,
+      startTick,
+      endTick: startTick + hazard.activeTicks,
+    })
+  }
+  return plans
 }

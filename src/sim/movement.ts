@@ -1,8 +1,8 @@
 import { UNITS } from '../content/units'
-import { type Axial, hexDistance } from '../shared/hex'
+import { type Axial, hexDistance, hexLine } from '../shared/hex'
 import { tileIndex } from '../shared/hexMap'
 import { findPath, moveCostAt } from './pathfinding'
-import { blockedFor, type UnitState, type World } from './world'
+import { blockedFor, isAir, reservationsFor, type UnitState, type World } from './world'
 
 const REPATH_AFTER_WAITING_TICKS = 3
 
@@ -10,10 +10,19 @@ export const isSettled = (unit: UnitState) => unit.next === null && unit.path.le
 
 export const isAdjacent = (unit: UnitState, tile: Axial) => hexDistance(unit.tile, tile) === 1
 
+// Air units fly straight over any terrain.
+const flightPath = (world: World, from: Axial, goal: Axial) =>
+  hexLine(from, goal)
+    .slice(1)
+    .filter((tile) => tileIndex(world.map, tile) >= 0)
+
+const pathFor = (world: World, unit: UnitState, from: Axial, goal: Axial) =>
+  isAir(unit) ? flightPath(world, from, goal) : findPath(world.map, from, goal, blockedFor(world, unit))
+
 export const assignGoal = (world: World, unit: UnitState, goal: Axial) => {
   unit.goal = goal
   unit.waiting = 0
-  unit.path = findPath(world.map, unit.next ?? unit.tile, goal, blockedFor(world, unit))
+  unit.path = pathFor(world, unit, unit.next ?? unit.tile, goal)
 }
 
 export const stopMoving = (unit: UnitState) => {
@@ -23,7 +32,7 @@ export const stopMoving = (unit: UnitState) => {
 }
 
 const arrive = (world: World, unit: UnitState) => {
-  world.reserved.delete(tileIndex(world.map, unit.tile))
+  reservationsFor(world, unit).delete(tileIndex(world.map, unit.tile))
   unit.tile = unit.next!
   unit.next = null
   unit.progress = 0
@@ -33,7 +42,7 @@ const arrive = (world: World, unit: UnitState) => {
 const repath = (world: World, unit: UnitState) => {
   unit.waiting = 0
   if (!unit.goal) return
-  unit.path = findPath(world.map, unit.tile, unit.goal, blockedFor(world, unit))
+  unit.path = pathFor(world, unit, unit.tile, unit.goal)
 }
 
 const startNextStep = (world: World, unit: UnitState) => {
@@ -43,16 +52,17 @@ const startNextStep = (world: World, unit: UnitState) => {
     return
   }
   const index = tileIndex(world.map, step)
-  if (world.reserved.has(index) || world.obstacles.has(index)) {
+  const reserved = reservationsFor(world, unit)
+  if (reserved.has(index) || (!isAir(unit) && world.obstacles.has(index))) {
     unit.waiting += 1
     if (unit.waiting >= REPATH_AFTER_WAITING_TICKS) repath(world, unit)
     return
   }
   unit.path.shift()
-  world.reserved.set(index, unit.id)
+  reserved.set(index, unit.id)
   unit.next = step
   unit.progress = 0
-  unit.duration = Math.ceil(moveCostAt(world.map, index) * UNITS[unit.kind].moveTicksPerCost)
+  unit.duration = Math.ceil((isAir(unit) ? 1 : moveCostAt(world.map, index)) * UNITS[unit.kind].moveTicksPerCost)
   unit.waiting = 0
 }
 

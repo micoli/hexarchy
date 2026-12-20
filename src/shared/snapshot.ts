@@ -1,4 +1,5 @@
 import type { BuildingId } from '../content/buildings'
+import type { Stance } from '../content/combat'
 import type { ResourceId } from '../content/resources'
 import type { UnitId } from '../content/units'
 import type { Axial } from './hex'
@@ -12,6 +13,9 @@ export interface UnitSnapshot {
   progress: number
   duration: number
   carried: number
+  hp: number
+  shield: number
+  stance: Stance
 }
 
 export interface BuildingSnapshot {
@@ -24,6 +28,8 @@ export interface BuildingSnapshot {
   queue: UnitId[]
   produceProgress: number
   rally: Axial | null
+  hp: number
+  shield: number
 }
 
 export interface DepositSnapshot {
@@ -35,11 +41,54 @@ export interface DepositSnapshot {
 
 export interface CampSnapshot {
   id: number
+  factionId: string
   ore: number
   crystal: number
   tier: number
   population: number
   populationCap: number
+  eliteCount: number
+  eliminated: boolean
+  // Tier being researched, or 0.
+  researchTier: number
+  researchProgress: number
+}
+
+// One bit per tile, see shared/bits.
+export interface FogSnapshot {
+  visible: string
+  explored: string
+}
+
+export interface ShotSnapshot {
+  camp: number
+  from: Axial
+  to: Axial
+  indirect: boolean
+}
+
+export interface HazardSnapshot {
+  id: number
+  tile: Axial
+  radius: number
+  phase: 'alert' | 'active'
+  ticksLeft: number
+}
+
+export interface ScoreLine {
+  camp: number
+  crystal: number
+  territory: number
+  kills: number
+  buildings: number
+  points: number
+}
+
+export interface Outcome {
+  reason: 'elimination' | 'points'
+  // Null for a draw.
+  winner: number | null
+  scores: ScoreLine[]
 }
 
 export interface Snapshot {
@@ -48,4 +97,9 @@ export interface Snapshot {
   units: UnitSnapshot[]
   buildings: BuildingSnapshot[]
   deposits: DepositSnapshot[]
+  // Indexed by Camp. The sim fills every entry; `snapshotFor` keeps only the viewer's own.
+  fog: (FogSnapshot | null)[]
+  shots: ShotSnapshot[]
+  hazards: HazardSnapshot[]
+  outcome: Outcome | null
 }

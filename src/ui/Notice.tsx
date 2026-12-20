@@ -4,7 +4,7 @@ import type { RejectReason } from '../shared/orders'
 export const Notice = ({ reason }: { reason: RejectReason }) => {
   const { t } = useI18n()
   return (
-    <div className="alert" role="alert">
+    <div className="notice" role="status">
       {t.hud.reasons[reason]}
     </div>
   )

@@ -134,6 +134,19 @@ describe('playing', () => {
     expect(sim.orderLog).toEqual([expect.objectContaining({ tick: 4, camp: 1 })])
   })
 
+  it('never sends a guest the units, buildings or Cristal of a rival it cannot see', () => {
+    const { net, guest, host } = startGame()
+    net.advanceGame(5)
+    net.step(2)
+    const received = guest.state.current.snapshot!.game!
+    expect(unitsOf(net, 0).length).toBeGreaterThan(0)
+    expect(received.units.every((unit) => unit.camp === 1)).toBe(true)
+    expect(received.buildings.every((building) => building.camp === 1)).toBe(true)
+    expect(received.camps[0]).toMatchObject({ ore: 0, crystal: 0 })
+    expect(received.fog[0]).toBeNull()
+    expect(host.match.snapshotFor('host').game!.units.every((unit) => unit.camp === 0)).toBe(true)
+  })
+
   it('refuses Orders on units that belong to another Camp', () => {
     const { net, guest } = startGame()
     const before = unitsOf(net, 0).map((unit) => unit.tile)
