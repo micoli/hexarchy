@@ -1,1 +1,21 @@
-{"version":1,"id":"six-factions-toxic-world","savedAt":0,"seed":404,"bodyId":"toxic-world","duration":5,"camps":[{"factionId":"aerians","bot":"normal","name":"Bot 1","colorIndex":0},{"factionId":"artillerists","bot":"normal","name":"Bot 2","colorIndex":1},{"factionId":"guardians","bot":"normal","name":"Bot 3","colorIndex":2},{"factionId":"illusionists","bot":"normal","name":"Bot 4","colorIndex":3},{"factionId":"burrowers","bot":"normal","name":"Bot 5","colorIndex":4},{"factionId":"swarm","bot":"normal","name":"Bot 6","colorIndex":5}],"orders":[],"endTick":3000,"finalHash":103012569,"winner":4,"reason":"points"}
+{
+  "version": 1,
+  "id": "six-factions-toxic-world",
+  "savedAt": 0,
+  "seed": 404,
+  "bodyId": "toxic-world",
+  "duration": 5,
+  "camps": [
+    { "factionId": "aerians", "bot": "normal", "name": "Bot 1", "colorIndex": 0 },
+    { "factionId": "artillerists", "bot": "normal", "name": "Bot 2", "colorIndex": 1 },
+    { "factionId": "guardians", "bot": "normal", "name": "Bot 3", "colorIndex": 2 },
+    { "factionId": "illusionists", "bot": "normal", "name": "Bot 4", "colorIndex": 3 },
+    { "factionId": "burrowers", "bot": "normal", "name": "Bot 5", "colorIndex": 4 },
+    { "factionId": "swarm", "bot": "normal", "name": "Bot 6", "colorIndex": 5 }
+  ],
+  "orders": [],
+  "endTick": 3000,
+  "finalHash": 103012569,
+  "winner": 4,
+  "reason": "points"
+}
