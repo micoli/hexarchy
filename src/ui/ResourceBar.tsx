@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n/language'
 import type { CampSnapshot } from '../shared/snapshot'
+import { ResourceIcon } from './ResourceIcon'
 
 interface ResourceBarProps {
   camp: CampSnapshot | null
@@ -19,25 +20,25 @@ export const ResourceBar = ({ camp, tick, duration }: ResourceBarProps) => {
   return (
     <section className="panel resource-bar">
       <span className="stat">
-        <span className="label">{t.hud.resources.ore}</span>
+        <ResourceIcon kind="ore" label={t.hud.resources.ore} />
         <span className="value">{camp?.ore ?? 0}</span>
       </span>
       <span className="stat">
-        <span className="label">{t.hud.resources.crystal}</span>
+        <ResourceIcon kind="crystal" label={t.hud.resources.crystal} />
         <span className="value">{camp?.crystal ?? 0}</span>
       </span>
       <span className="stat">
-        <span className="label">{t.hud.resources.tier}</span>
+        <ResourceIcon kind="tier" label={t.hud.resources.tier} />
         <span className="value">{camp?.tier ?? 1}</span>
       </span>
       <span className="stat">
-        <span className="label">{t.hud.resources.population}</span>
+        <ResourceIcon kind="population" label={t.hud.resources.population} />
         <span className={populationCap > 0 && population >= populationCap ? 'value warn' : 'value'}>
           {population}/{populationCap}
         </span>
       </span>
       <span className="stat">
-        <span className="label">{t.hud.resources.time}</span>
+        <ResourceIcon kind="time" label={t.hud.resources.time} />
         <span className="value">
           {clock(seconds)} / {clock(duration * 60)}
         </span>

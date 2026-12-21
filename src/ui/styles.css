@@ -990,3 +990,8 @@ fieldset {
   margin: 0;
   padding-left: 18px;
 }
+
+.resource-icon {
+  flex: none;
+  opacity: 0.85;
+}

@@ -246,7 +246,10 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     return building ? { kind: 'building', id: building.id } : null
   }
 
+  let lastPointerType = 'mouse'
+
   const onPointerDown = (event: PointerEvent) => {
+    lastPointerType = event.pointerType
     if (event.pointerType === 'touch' && !event.isPrimary) return
     if (event.button === LEFT_BUTTON && event.altKey) return pingAt(event)
     if (event.button === LEFT_BUTTON) dragStart = { x: event.clientX, y: event.clientY }
@@ -306,6 +309,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       renderer.showMarker(tile)
       return sendOrder({ kind: 'amove', unitIds: selection.units, target: tile })
     }
+    if (!dragged && event.pointerType === 'touch' && tapOrders(event)) return
     if (!dragged) return clickSelect(event)
     const own = new Set(ownUnits().map((unit) => unit.id))
     select({
@@ -314,11 +318,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     })
   }
 
-  const onContextMenu = (event: MouseEvent) => {
-    event.preventDefault()
-    if (placing) return setPlacing(null)
-    if (attackMoveArmed) return setAttackMoveArmed(false)
-    if (armedAbility) return setArmedAbility(null)
+  const issueOrderAt = (event: MouseEvent) => {
     if (!renderer || getCamp() === null) return
     const tile = renderer.pickTile(event.clientX, event.clientY)
     if (!tile) return
@@ -333,6 +333,30 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const deposit = latest.deposits.find((candidate) => hexEquals(candidate.tile, tile))
     if (deposit) return sendOrder({ kind: 'collect', unitIds: selection.units, depositId: deposit.id })
     sendOrder({ kind: 'move', unitIds: selection.units, target: tile })
+  }
+
+  const ownTargetAt = (event: MouseEvent) => {
+    const unitId = renderer!.pickUnit(event.clientX, event.clientY)
+    if (unitId !== null && ownUnits().some((unit) => unit.id === unitId)) return true
+    const tile = renderer!.pickTile(event.clientX, event.clientY)
+    return tile !== null && ownBuildingAt(tile) !== undefined
+  }
+
+  // A tap on anything but an own unit or building orders the current selection, in place of a right click.
+  const tapOrders = (event: PointerEvent) => {
+    const hasSelection = selection.units.length > 0 || selection.buildingId !== null
+    if (!hasSelection || ownTargetAt(event)) return false
+    issueOrderAt(event)
+    return true
+  }
+
+  const onContextMenu = (event: MouseEvent) => {
+    event.preventDefault()
+    if (lastPointerType === 'touch') return
+    if (placing) return setPlacing(null)
+    if (attackMoveArmed) return setAttackMoveArmed(false)
+    if (armedAbility) return setArmedAbility(null)
+    issueOrderAt(event)
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
