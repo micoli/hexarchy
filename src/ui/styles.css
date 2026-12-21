@@ -1030,7 +1030,7 @@ fieldset {
   border-color: var(--alert);
 }
 
-@media (pointer: coarse), (max-width: 700px), (max-height: 520px) {
+:root.phone-ui {
   .hud {
     padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
       max(6px, env(safe-area-inset-left));

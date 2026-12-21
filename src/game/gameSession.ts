@@ -19,6 +19,7 @@ import { type AlertState, currentAlerts, INITIAL_ALERT_STATE, nextAlertState } f
 import { attachCameraInput } from './cameraInput'
 import { INITIAL_HUD, type MinimapData, type SelectedUnit, useHudStore } from './hudStore'
 import { type LiveFrame, subscribeFrames } from './sessionStore'
+import { isTouchLike } from './touchMode'
 
 const HUD_UPDATE_EVERY_TICKS = 2
 const NOTICE_TICKS = 30
@@ -290,8 +291,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let lastPointerType = 'mouse'
 
   const onPointerDown = (event: PointerEvent) => {
-    lastPointerType = event.pointerType
-    if (event.pointerType === 'touch' && !event.isPrimary) return
+    lastPointerType = isTouchLike(event) ? 'touch' : event.pointerType
+    if (isTouchLike(event) && !event.isPrimary) return
     if (event.button === LEFT_BUTTON && event.altKey) return pingAt(event)
     if (event.button === LEFT_BUTTON) dragStart = { x: event.clientX, y: event.clientY }
   }
@@ -311,7 +312,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY), effect && 'radius' in effect ? effect.radius : 1)
     }
     if (!dragStart || !isDrag(event) || placing) return
-    if (event.pointerType === 'touch' && !lassoArmed) return
+    if (isTouchLike(event) && !lassoArmed) return
     const bounds = canvas.getBoundingClientRect()
     useHudStore.setState({
       selectionRect: {
@@ -351,7 +352,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const start = dragStart
     dragStart = null
     useHudStore.setState({ selectionRect: null })
-    if (event.pointerType === 'touch' && dragged && !lassoArmed) return
+    if (isTouchLike(event) && dragged && !lassoArmed) return
     if (pingArmed) {
       if (!dragged) pingAt(event)
       return setPingArmed(false)
@@ -369,7 +370,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       renderer.showMarker(tile)
       return sendOrder({ kind: 'amove', unitIds: selection.units, target: tile })
     }
-    if (!dragged && event.pointerType === 'touch' && tapOrders(event)) return
+    if (!dragged && isTouchLike(event) && tapOrders(event)) return
     if (!dragged) return clickSelect(event)
     const own = new Set(ownUnits().map((unit) => unit.id))
     setLassoArmed(false)

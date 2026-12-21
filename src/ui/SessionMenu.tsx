@@ -5,6 +5,7 @@ import { BurgerMenu } from './BurgerMenu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
 import { LanguageSwitcher } from './LanguageSwitcher'
+import { usePhoneUi } from './phoneUi'
 
 interface SessionMenuProps {
   canReturnToLobby: boolean
@@ -20,6 +21,7 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
   const { t } = useI18n()
   const [confirming, setConfirming] = useState<Confirmation | null>(null)
   const [helping, setHelping] = useState(false)
+  const [phoneUi, togglePhoneUi] = usePhoneUi()
   const confirm = () => {
     const action = confirming === 'backToLobby' ? onBackToLobby : onLeave
     setConfirming(null)
@@ -51,6 +53,15 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
               )}
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setConfirming('leave'))}>
                 {t.net.menu.leave}
+              </button>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={phoneUi}
+                className="menu-item"
+                onClick={togglePhoneUi}
+              >
+                {phoneUi ? '☑' : '☐'} {t.net.menu.phoneUi}
               </button>
               <div className="menu-settings">
                 <LanguageSwitcher />

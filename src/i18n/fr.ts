@@ -245,6 +245,7 @@ export const fr = {
       leave: 'Quitter',
       backToLobby: 'Retour au salon',
       help: 'Aide',
+      phoneUi: 'Interface téléphone',
       open: 'Menu',
     },
     confirm: {

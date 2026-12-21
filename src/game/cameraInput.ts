@@ -1,4 +1,5 @@
 import type { IsoCamera } from '../render/isoCamera'
+import { isTouchLike } from './touchMode'
 
 const PAN_SPEED = 14
 const MIDDLE_BUTTON = 1
@@ -48,7 +49,7 @@ export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera, 
     return Math.hypot(first!.x - second!.x, first!.y - second!.y)
   }
   const onPointerDown = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') {
+    if (isTouchLike(event) && !(spaceHeld || event.button === MIDDLE_BUTTON)) {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
       canvas.setPointerCapture(event.pointerId)
       return
@@ -73,13 +74,13 @@ export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera, 
     if (spreadBefore > 0) camera.zoomBy(spreadAfter / spreadBefore)
   }
   const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return onTouchMove(event)
+    if (touches.has(event.pointerId)) return onTouchMove(event)
     if (!dragging) return
     event.stopImmediatePropagation()
     camera.panByPixels(event.movementX, event.movementY, canvas.clientHeight)
   }
   const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') {
+    if (touches.has(event.pointerId)) {
       touches.delete(event.pointerId)
       return
     }
