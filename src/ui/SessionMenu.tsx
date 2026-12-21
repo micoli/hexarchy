@@ -54,13 +54,7 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setConfirming('leave'))}>
                 {t.net.menu.leave}
               </button>
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={phoneUi}
-                className="menu-item"
-                onClick={togglePhoneUi}
-              >
+              <button type="button" role="menuitemcheckbox" aria-checked={phoneUi} className="menu-item" onClick={togglePhoneUi}>
                 {phoneUi ? '☑' : '☐'} {t.net.menu.phoneUi}
               </button>
               <div className="menu-settings">
