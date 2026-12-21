@@ -1110,3 +1110,49 @@ fieldset {
     height: 44px;
   }
 }
+
+@media (max-width: 600px) {
+  .home-card {
+    padding: 16px;
+  }
+
+  .replay-row {
+    flex-wrap: wrap;
+  }
+
+  .replay-row .stat {
+    flex: 1 1 100%;
+  }
+
+  .lobby-backdrop {
+    place-items: center;
+    padding: 8px;
+  }
+
+  .lobby {
+    width: 100%;
+    max-height: 100%;
+  }
+
+  .lobby-head {
+    flex-wrap: wrap;
+  }
+
+  .lobby-foot {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .tabs {
+    overflow-x: auto;
+  }
+
+  .tab {
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  .player-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
