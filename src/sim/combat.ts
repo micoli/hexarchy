@@ -130,7 +130,7 @@ const isIdle = (unit: UnitState) => unit.order.kind === 'none' && unit.task.kind
 
 const fire = (world: World, unit: UnitState, attack: AttackDef, target: Entity) => {
   unit.cooldown = attack.cooldown
-  world.shots.push({ camp: unit.camp, from: unit.tile, to: target.tile, indirect: attack.indirect })
+  world.shots.push({ shooter: unit.id, camp: unit.camp, from: unit.tile, to: target.tile, indirect: attack.indirect })
   const power = attackPower(world, unit, attack)
   unit.ambushUntil = 0
   if (attack.splash === 0) return dealDamage(world, target, power, attack.type, unit.camp)

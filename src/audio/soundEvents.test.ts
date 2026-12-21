@@ -30,13 +30,17 @@ describe('sound events', () => {
   it('is silent when nothing happened, or when time did not move', () => {
     expect(soundEventsBetween(before, frame({ tick: 2 }), 0)).toEqual([])
     expect(
-      soundEventsBetween(before, frame({ tick: 1, shots: [{ camp: 1, from: { q: 0, r: 0 }, to: { q: 1, r: 0 }, indirect: false }] }), 0),
+      soundEventsBetween(
+        before,
+        frame({ tick: 1, shots: [{ shooter: 1, camp: 1, from: { q: 0, r: 0 }, to: { q: 1, r: 0 }, indirect: false }] }),
+        0,
+      ),
     ).toEqual([])
     expect(soundEventsBetween(null, frame({ tick: 2 }), 0)).toEqual([])
   })
 
   it('plays a shot, and an explosion for artillery shells', () => {
-    const shot = { camp: 1, from: { q: 0, r: 0 }, to: { q: 1, r: 0 } }
+    const shot = { shooter: 1, camp: 1, from: { q: 0, r: 0 }, to: { q: 1, r: 0 } }
     expect(soundEventsBetween(before, frame({ tick: 2, shots: [{ ...shot, indirect: false }] }), 0)).toEqual(['shot'])
     expect(soundEventsBetween(before, frame({ tick: 2, shots: [{ ...shot, indirect: true }] }), 0)).toEqual(['shot', 'explosion'])
   })

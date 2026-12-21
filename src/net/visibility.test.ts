@@ -57,8 +57,8 @@ describe('snapshotFor', () => {
   it('only keeps shots a Camp can see', () => {
     const { arena, map } = scene()
     arena.world.shots = [
-      { camp: 1, from: at(ARENA_CENTER, 14, 0), to: at(ARENA_CENTER, 15, 0), indirect: false },
-      { camp: 1, from: at(ARENA_CENTER, 3, 0), to: ARENA_CENTER, indirect: false },
+      { shooter: 1, camp: 1, from: at(ARENA_CENTER, 14, 0), to: at(ARENA_CENTER, 15, 0), indirect: false },
+      { shooter: 1, camp: 1, from: at(ARENA_CENTER, 3, 0), to: ARENA_CENTER, indirect: false },
     ]
     const view = snapshotFor(takeSnapshot(arena.world), { kind: 'camp', camp: 0 }, map)
     expect(view.shots).toHaveLength(1)

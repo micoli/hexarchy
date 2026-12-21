@@ -69,6 +69,7 @@ export interface FogSnapshot {
 }
 
 export interface ShotSnapshot {
+  shooter: number
   camp: number
   from: Axial
   to: Axial
