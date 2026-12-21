@@ -19,6 +19,7 @@ const unit = (id: number, camp: number) => ({
   shield: 0,
   stance: 'aggressive' as const,
   burrowed: false,
+  constructing: false,
   illusion: false,
   detectedBy: [],
 })

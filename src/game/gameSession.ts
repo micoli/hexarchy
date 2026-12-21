@@ -10,7 +10,7 @@ import { UNITS, type UnitId } from '../content/units'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
 import { decodeBits } from '../shared/bits'
 import { TICK_DURATION_MS } from '../shared/constants'
-import { type Axial, axialToWorld, hexDistance, hexEquals } from '../shared/hex'
+import { type Axial, axialToWorld, hexEquals } from '../shared/hex'
 import type { LobbySettings, RoomState } from '../shared/lobby'
 import type { Order, SimEvent } from '../shared/orders'
 import type { Snapshot } from '../shared/snapshot'
@@ -18,6 +18,7 @@ import type { GeneratedWorld } from '../sim/worldGenerator'
 import { type AlertState, currentAlerts, INITIAL_ALERT_STATE, nextAlertState } from './alerts'
 import { attachCameraInput } from './cameraInput'
 import { INITIAL_HUD, type MinimapData, type SelectedUnit, useHudStore } from './hudStore'
+import { pickBuilder } from './pickBuilder'
 import { type LiveFrame, subscribeFrames } from './sessionStore'
 import { isTouchLike } from './touchMode'
 
@@ -175,15 +176,9 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     publishSelection()
   }
 
-  const nearestWorker = (tile: Axial) =>
-    ownUnits()
-      .filter((unit) => unit.kind === 'worker')
-      .sort((a, b) => hexDistance(a.tile, tile) - hexDistance(b.tile, tile) || a.id - b.id)[0]
-
   const placeBuilding = (tile: Axial) => {
     if (!placing) return
-    const selectedWorker = ownUnits().find((unit) => unit.kind === 'worker' && selection.units.includes(unit.id))
-    const builder = selectedWorker ?? nearestWorker(tile)
+    const builder = pickBuilder(ownUnits(), selection.units, tile)
     if (builder) sendOrder({ kind: 'build', unitId: builder.id, building: placing, tile })
     setPlacing(null)
   }
@@ -406,10 +401,18 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     return tile !== null && ownBuildingAt(tile) !== undefined
   }
 
+  const resumesConstruction = (event: MouseEvent) => {
+    const unitId = renderer!.pickUnit(event.clientX, event.clientY)
+    if (ownUnits().some((unit) => unit.id === unitId)) return false
+    const tile = renderer!.pickTile(event.clientX, event.clientY)
+    if (!tile || !unfinishedBuildingAt(tile)) return false
+    return ownUnits().some((unit) => unit.kind === 'worker' && selection.units.includes(unit.id))
+  }
+
   // A tap on anything but an own unit or building orders the current selection, in place of a right click.
   const tapOrders = (event: PointerEvent) => {
     const hasSelection = selection.units.length > 0 || selection.buildingId !== null
-    if (!hasSelection || ownTargetAt(event)) return false
+    if (!hasSelection || (ownTargetAt(event) && !resumesConstruction(event))) return false
     issueOrderAt(event)
     return true
   }

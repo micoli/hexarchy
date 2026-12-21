@@ -133,6 +133,7 @@ export const takeSnapshot = (world: World): Snapshot => ({
     progress: unit.progress,
     duration: unit.duration,
     carried: unit.task.kind === 'gather' ? unit.task.carried : 0,
+    constructing: unit.task.kind === 'build',
     hp: unit.hp,
     shield: unit.shield,
     stance: unit.stance,

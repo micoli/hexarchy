@@ -13,6 +13,7 @@ export interface UnitSnapshot {
   progress: number
   duration: number
   carried: number
+  constructing: boolean
   hp: number
   shield: number
   stance: Stance

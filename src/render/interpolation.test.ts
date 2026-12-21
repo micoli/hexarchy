@@ -11,6 +11,7 @@ const moving: UnitSnapshot = {
   shield: 0,
   stance: 'aggressive',
   burrowed: false,
+  constructing: false,
   illusion: false,
   detectedBy: [] as const,
   tile: { q: 2, r: 0 },

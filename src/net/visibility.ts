@@ -26,6 +26,7 @@ const asSeenByRival = (unit: UnitSnapshot): UnitSnapshot => {
     ...unit,
     hp: unit.illusion ? def.hp : unit.hp,
     shield: unit.illusion ? def.shield : unit.shield,
+    constructing: false,
     illusion: false,
     detectedBy: [],
   }
