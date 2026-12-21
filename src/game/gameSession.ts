@@ -247,6 +247,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   }
 
   const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' && !event.isPrimary) return
     if (event.button === LEFT_BUTTON && event.altKey) return pingAt(event)
     if (event.button === LEFT_BUTTON) dragStart = { x: event.clientX, y: event.clientY }
   }
@@ -265,7 +266,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       const effect = ABILITIES[armedAbility].effect
       renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY), effect && 'radius' in effect ? effect.radius : 1)
     }
-    if (!dragStart || !isDrag(event) || placing) return
+    if (!dragStart || !isDrag(event) || placing || event.pointerType === 'touch') return
     const bounds = canvas.getBoundingClientRect()
     useHudStore.setState({
       selectionRect: {
@@ -291,6 +292,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const start = dragStart
     dragStart = null
     useHudStore.setState({ selectionRect: null })
+    if (event.pointerType === 'touch' && dragged) return
     if (placing) {
       const tile = renderer.pickTile(event.clientX, event.clientY)
       if (tile) placeBuilding(tile)
