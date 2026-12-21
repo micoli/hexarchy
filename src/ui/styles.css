@@ -339,6 +339,11 @@ body,
   min-width: 220px;
 }
 
+.selection {
+  max-height: calc(100vh - 290px);
+  overflow-y: auto;
+}
+
 .help {
   font-size: 12px;
   color: var(--dim);
