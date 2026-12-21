@@ -219,6 +219,15 @@ body,
   outline: none;
 }
 
+.menu-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+
 .select-option[aria-selected="true"] {
   color: var(--glow);
 }
@@ -936,4 +945,25 @@ fieldset {
 
 .body-card p {
   margin: 2px 0 6px;
+}
+
+.menu-settings .chip {
+  white-space: nowrap;
+}
+
+.help-dialog {
+  max-width: min(760px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+}
+
+.help-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.production-chain {
+  margin: 0;
+  padding-left: 18px;
 }

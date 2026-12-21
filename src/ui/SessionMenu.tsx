@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useI18n } from '../i18n/language'
+import { AudioControls } from './AudioControls'
 import { BurgerMenu } from './BurgerMenu'
 import { ConfirmDialog } from './ConfirmDialog'
+import { HelpDialog } from './HelpDialog'
+import { LanguageSwitcher } from './LanguageSwitcher'
 
 interface SessionMenuProps {
   canReturnToLobby: boolean
@@ -16,6 +19,7 @@ type Confirmation = 'backToLobby' | 'leave'
 export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackToLobby, onLeave }: SessionMenuProps) => {
   const { t } = useI18n()
   const [confirming, setConfirming] = useState<Confirmation | null>(null)
+  const [helping, setHelping] = useState(false)
   const confirm = () => {
     const action = confirming === 'backToLobby' ? onBackToLobby : onLeave
     setConfirming(null)
@@ -31,6 +35,9 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
           }
           return (
             <>
+              <button type="button" role="menuitem" className="menu-item" onClick={run(() => setHelping(true))}>
+                {t.net.menu.help}
+              </button>
               <button type="button" role="menuitem" className="menu-item" onClick={run(onInvite)}>
                 {t.net.menu.invite}
               </button>
@@ -45,10 +52,15 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setConfirming('leave'))}>
                 {t.net.menu.leave}
               </button>
+              <div className="menu-settings">
+                <LanguageSwitcher />
+                <AudioControls />
+              </div>
             </>
           )
         }}
       </BurgerMenu>
+      {helping && <HelpDialog onClose={() => setHelping(false)} />}
       {confirming && (
         <ConfirmDialog
           title={t.net.confirm[confirming].title}
