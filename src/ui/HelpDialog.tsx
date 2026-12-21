@@ -7,9 +7,14 @@ import { ProductionChain } from './ProductionChain'
 export const HelpDialog = ({ onClose }: { onClose(): void }) => {
   const { t } = useI18n()
   return createPortal(
-    <div className="dialog-backdrop">
+    <div className="dialog-backdrop help-backdrop">
       <section className="panel dialog help-dialog" role="dialog" aria-label={t.help.title}>
-        <h2>{t.help.title}</h2>
+        <header className="help-head">
+          <h2>{t.help.title}</h2>
+          <button type="button" className="chip" aria-label={t.net.invite.close} onClick={onClose}>
+            ×
+          </button>
+        </header>
         <div className="help-body">
           <h3>{t.help.principleTitle}</h3>
           {t.help.principle.map((line) => (

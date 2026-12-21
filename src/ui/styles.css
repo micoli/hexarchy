@@ -951,12 +951,29 @@ fieldset {
   white-space: nowrap;
 }
 
+.help-backdrop {
+  position: fixed;
+}
+
 .help-dialog {
-  max-width: min(760px, calc(100% - 32px));
-  max-height: calc(100% - 48px);
+  max-width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  min-height: 0;
+}
+
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.help-head h2 {
+  margin: 0;
 }
 
 .help-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
