@@ -25,6 +25,7 @@ const NOTICE_TICKS = 30
 const LEFT_BUTTON = 0
 
 const DRAG_THRESHOLD_PX = 5
+const DOUBLE_TAP_MS = 350
 
 export interface GameSession {
   rotate(direction: 1 | -1): void
@@ -317,9 +318,23 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     })
   }
 
+  let lastTap: { unitId: number; at: number } | null = null
+
+  // A double tap on a unit selects every own unit of that kind on screen.
+  const selectTapped = (tapped: { id: number; kind: UnitId }, event: PointerEvent) => {
+    const doubled = lastTap !== null && lastTap.unitId === tapped.id && event.timeStamp - lastTap.at < DOUBLE_TAP_MS
+    lastTap = { unitId: tapped.id, at: event.timeStamp }
+    if (!doubled) return select({ units: [tapped.id], buildingId: null })
+    const bounds = canvas.getBoundingClientRect()
+    const onScreen = new Set(renderer!.pickUnitsInRect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+    const sameKind = ownUnits().filter((unit) => unit.kind === tapped.kind && onScreen.has(unit.id))
+    select({ units: sameKind.map((unit) => unit.id), buildingId: null })
+  }
+
   const clickSelect = (event: PointerEvent) => {
     const unitId = renderer!.pickUnit(event.clientX, event.clientY)
-    if (unitId !== null && ownUnits().some((unit) => unit.id === unitId)) return select({ units: [unitId], buildingId: null })
+    const tapped = ownUnits().find((unit) => unit.id === unitId)
+    if (tapped) return selectTapped(tapped, event)
     const tile = renderer!.pickTile(event.clientX, event.clientY)
     const building = tile ? ownBuildingAt(tile) : undefined
     select(building ? { units: [], buildingId: building.id } : EMPTY_SELECTION)
