@@ -6,6 +6,7 @@ import { UNITS, type UnitId } from '../content/units'
 import { fill } from '../i18n/format'
 import { useI18n } from '../i18n/language'
 import type { BuildingSnapshot, CampSnapshot } from '../shared/snapshot'
+import { Cost } from './Cost'
 import { SegmentBar } from './SegmentBar'
 import { StatGauge } from './StatGauge'
 
@@ -49,9 +50,7 @@ export const ProductionPanel = ({ building, camp, onProduce, onResearch, childre
           ) : research ? (
             <button className="action" disabled={camp.ore < research.ore || camp.crystal < research.crystal} onClick={onResearch}>
               <span>{fill(t.hud.production.researchTier, { tier: nextTier })}</span>
-              <span className="cost">
-                {research.ore} · {research.crystal}
-              </span>
+              <Cost ore={research.ore} crystal={research.crystal} />
             </button>
           ) : (
             <p className="hint">{t.hud.production.maxTier}</p>
@@ -88,7 +87,7 @@ export const ProductionPanel = ({ building, camp, onProduce, onResearch, childre
                       {unitDef.elite && <em className="tag"> {t.hud.production.elite}</em>}
                       {locked && <em className="tag"> {fill(t.hud.production.tierLocked, { tier: unitDef.tier })}</em>}
                     </span>
-                    <span className="cost">{unitDef.crystal > 0 ? `${unitDef.ore} · ${unitDef.crystal}` : unitDef.ore}</span>
+                    <Cost ore={unitDef.ore} crystal={unitDef.crystal} />
                   </button>
                 </li>
               )

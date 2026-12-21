@@ -1,5 +1,6 @@
 import { BUILDABLE_IDS, BUILDINGS, type BuildingId } from '../content/buildings'
 import { useI18n } from '../i18n/language'
+import { Cost } from './Cost'
 
 interface BuildMenuProps {
   ore: number
@@ -29,7 +30,7 @@ export const BuildMenu = ({ ore, crystal, factionId, tier, placing, onBuild, onC
                 onClick={() => (active ? onCancel() : onBuild(id))}
               >
                 <span>{t.buildings[id]}</span>
-                <span className="cost">{def.ore}</span>
+                <Cost ore={def.ore} crystal={def.crystal} />
               </button>
             </li>
           )

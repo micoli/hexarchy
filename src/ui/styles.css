@@ -295,6 +295,24 @@ body,
   color: var(--dim);
 }
 
+.cost {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.cost-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cost .resource-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .segments {
   display: flex;
   gap: 2px;
@@ -897,6 +915,10 @@ fieldset {
 .ability .hint {
   grid-column: 2;
   margin: 0;
+}
+
+.ability .cost {
+  align-items: flex-start;
 }
 
 .ability .segments {

@@ -4,6 +4,7 @@ import type { AbilityId, FactionId } from '../content/factions'
 import { UNITS } from '../content/units'
 import { fill } from '../i18n/format'
 import { useI18n } from '../i18n/language'
+import { Cost } from './Cost'
 
 export const FactionCard = ({ factionId, abilities }: { factionId: FactionId; abilities: readonly AbilityId[] }) => {
   const { t } = useI18n()
@@ -24,9 +25,14 @@ export const FactionCard = ({ factionId, abilities }: { factionId: FactionId; ab
               <strong>{t.abilities[ability].name}</strong>
               <span className="label">
                 {' '}
-                {ABILITIES[ability].target === null
-                  ? t.hud.abilities.passive
-                  : `${fill(t.hud.abilities.locked, { tier: ABILITIES[ability].tier })} · ${fill(t.hud.abilities.cost, { crystal: ABILITIES[ability].crystal })} · ${fill(t.hud.abilities.cooldown, { seconds: ABILITIES[ability].cooldownTicks / 10 })}`}
+                {ABILITIES[ability].target === null ? (
+                  t.hud.abilities.passive
+                ) : (
+                  <>
+                    {fill(t.hud.abilities.locked, { tier: ABILITIES[ability].tier })} · <Cost crystal={ABILITIES[ability].crystal} /> ·{' '}
+                    {fill(t.hud.abilities.cooldown, { seconds: ABILITIES[ability].cooldownTicks / 10 })}
+                  </>
+                )}
               </span>
               <p className="hint">{t.abilities[ability].description}</p>
             </li>

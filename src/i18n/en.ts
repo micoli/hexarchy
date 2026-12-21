@@ -58,7 +58,6 @@ export const en: Messages = {
       ready: 'Ready',
       cooldown: '{seconds} s',
       locked: 'Tier {tier}',
-      cost: '{crystal} Crystal',
       passive: 'Passive',
     },
     burrow: { dig: 'Burrow', surface: 'Surface', hint: 'B: burrow or surface' },

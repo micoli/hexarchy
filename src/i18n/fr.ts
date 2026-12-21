@@ -61,7 +61,6 @@ export const fr = {
       ready: 'Prête',
       cooldown: '{seconds} s',
       locked: 'Palier {tier}',
-      cost: '{crystal} Cristal',
       passive: 'Passive',
     },
     burrow: { dig: 'Enterrer', surface: 'Surgir', hint: 'B : enterrer ou surgir' },

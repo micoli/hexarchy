@@ -3,6 +3,7 @@ import { activeAbilitiesOf } from '../content/factions'
 import { fill } from '../i18n/format'
 import { useI18n } from '../i18n/language'
 import { TICK_RATE_HZ } from '../shared/constants'
+import { Cost } from './Cost'
 import { SegmentBar } from './SegmentBar'
 
 interface AbilityBarProps {
@@ -41,7 +42,7 @@ export const AbilityBar = ({ factionId, crystal, tier, cooldowns, armed, onArm }
             >
               <span className="ability-key">{slot + 1}</span>
               <span>{t.abilities[id].name}</span>
-              <span className="cost">{fill(t.hud.abilities.cost, { crystal: def.crystal })}</span>
+              <Cost crystal={def.crystal} />
               <span className="hint">{state}</span>
               {cooldown > 0 && <SegmentBar value={def.cooldownTicks - cooldown} total={def.cooldownTicks} segments={10} />}
             </button>
