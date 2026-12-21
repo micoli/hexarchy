@@ -12,6 +12,19 @@ const withRefinery = (amount = 5000) => {
   return sim
 }
 
+describe('construction', () => {
+  it('resumes a building a Worker was pulled away from', () => {
+    const sim = makeSim(flatWorld([{ tile: ORE_TILE, resource: 'ore', amount: 5000 }]))
+    send(sim, { kind: 'build', unitId: 0, building: 'refinery', tile: at(START, 2, 1) })
+    run(sim, 5)
+    send(sim, { kind: 'collect', unitIds: [0], depositId: 0 })
+    run(sim, 600)
+    expect(buildingsOf(sim, 'refinery')[0]!.complete).toBe(false)
+    send(sim, { kind: 'construct', unitIds: [0], buildingId: buildingsOf(sim, 'refinery')[0]!.id })
+    expect(runUntil(sim, () => buildingsOf(sim, 'refinery')[0]!.complete)).toBe(true)
+  })
+})
+
 describe('gathering', () => {
   it('carries ore from a deposit to the refinery on its own, without losing any', () => {
     const sim = withRefinery()

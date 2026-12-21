@@ -109,6 +109,19 @@ const applyControl = (world: World, camp: number, bot: Extract<Order, { kind: 'c
   state.bot = initialBotState(bot)
 }
 
+// Sends Workers to finish (or resume) an unfinished building of their Camp.
+const applyConstruct = (world: World, unitIds: readonly number[], buildingId: number) => {
+  const building = findBuilding(world, buildingId)
+  const workers = orderedUnits(world, unitIds).filter((unit) => unit.kind === 'worker')
+  if (!building || building.complete || workers.length === 0) return reject(world, 'invalid')
+  for (const worker of workers) {
+    if (worker.camp !== building.camp) continue
+    clearCombat(worker)
+    worker.task = { kind: 'build', buildingId, wait: 0 }
+    assignGoal(world, worker, building.tile)
+  }
+}
+
 const applyCollect = (world: World, order: Extract<Order, { kind: 'collect' }>) => {
   const deposit = findDeposit(world, order.depositId)
   const workers = orderedUnits(world, order.unitIds).filter((unit: UnitState) => unit.kind === 'worker')
@@ -136,6 +149,7 @@ export const applyOrder = (world: World, order: Order, camp: number) => {
   if (order.kind === 'stance') return applyStance(world, order)
   if (order.kind === 'move') return applyMove(world, order)
   if (order.kind === 'collect') return applyCollect(world, order)
+  if (order.kind === 'construct') return applyConstruct(world, order.unitIds, order.buildingId)
   if (order.kind === 'build') return applyBuild(world, order.unitId, order.building, order.tile)
   if (order.kind === 'produce') return applyProduce(world, order.buildingId, order.unit)
   return applyRally(world, order.buildingId, order.tile)

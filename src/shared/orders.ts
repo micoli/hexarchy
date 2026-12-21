@@ -10,6 +10,7 @@ export type TargetKind = 'unit' | 'building'
 export type Order =
   | { kind: 'move'; unitIds: readonly number[]; target: Axial }
   | { kind: 'collect'; unitIds: readonly number[]; depositId: number }
+  | { kind: 'construct'; unitIds: readonly number[]; buildingId: number }
   | { kind: 'build'; unitId: number; building: BuildingId; tile: Axial }
   | { kind: 'produce'; buildingId: number; unit: UnitId }
   | { kind: 'rally'; buildingId: number; tile: Axial }

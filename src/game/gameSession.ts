@@ -102,6 +102,11 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const ownUnits = () => latest.units.filter((unit) => unit.camp === getCamp())
   const ownBuildingAt = (tile: Axial) => latest.buildings.find((building) => building.camp === getCamp() && hexEquals(building.tile, tile))
 
+  const unfinishedBuildingAt = (tile: Axial) => {
+    const building = ownBuildingAt(tile)
+    return building && !building.complete ? building : undefined
+  }
+
   const publishSelection = () => {
     const selectedUnits: SelectedUnit[] = latest.units
       .filter((unit) => selection.units.includes(unit.id))
@@ -386,6 +391,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     renderer.showMarker(tile)
     const enemy = enemyAt(event)
     if (enemy) return sendOrder({ kind: 'attack', unitIds: selection.units, targetKind: enemy.kind, targetId: enemy.id })
+    const unfinished = unfinishedBuildingAt(tile)
+    if (unfinished) return sendOrder({ kind: 'construct', unitIds: selection.units, buildingId: unfinished.id })
     const deposit = latest.deposits.find((candidate) => hexEquals(candidate.tile, tile))
     if (deposit) return sendOrder({ kind: 'collect', unitIds: selection.units, depositId: deposit.id })
     sendOrder({ kind: 'move', unitIds: selection.units, target: tile })
