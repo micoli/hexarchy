@@ -13,6 +13,7 @@
     "lint": "biome ci .",
     "format": "biome check --write .",
     "test": "vitest run",
+    "balance": "BALANCE=1 vitest run src/sim/balance.test.ts --reporter=verbose --disableConsoleIntercept",
     "test:e2e": "playwright test",
     "prepare": "git config core.hooksPath .githooks",
     "replays:update": "UPDATE_REPLAYS=1 vitest run src/sim/referenceReplays.test.ts",

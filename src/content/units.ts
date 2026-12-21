@@ -171,8 +171,8 @@ export const UNITS: Record<UnitId, UnitDef> = {
   gunship: {
     ...base,
     id: 'gunship',
-    ore: 140,
-    crystal: 30,
+    ore: 120,
+    crystal: 25,
     produceTicks: 130,
     population: 2,
     hp: 80,
@@ -236,7 +236,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   trickster: {
     ...base,
     id: 'trickster',
-    ore: 75,
+    ore: 85,
     crystal: 10,
     produceTicks: 100,
     hp: 100,
@@ -294,7 +294,7 @@ export const UNITS: Record<UnitId, UnitDef> = {
   swarmling: {
     ...base,
     id: 'swarmling',
-    ore: 25,
+    ore: 30,
     produceTicks: 30,
     hp: 33,
     vision: 5,
