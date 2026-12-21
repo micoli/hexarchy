@@ -6,6 +6,7 @@ import type { HudStats } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
 import type { Axial } from '../shared/hex'
 import { AbilityBar } from './AbilityBar'
+import { ActionDock } from './ActionDock'
 import { AlertStack } from './AlertStack'
 import { BuildMenu } from './BuildMenu'
 import { CollapsiblePanel } from './CollapsiblePanel'
@@ -28,6 +29,8 @@ export interface HudActions {
   onAbility(slot: number): void
   onBurrow(burrowed: boolean): void
   onFocus(tile: Axial): void
+  onPing(): void
+  onCancel(): void
 }
 
 type HudProps = HudStats & HudActions & { menu?: ReactNode; social?: ReactNode }
@@ -44,6 +47,7 @@ export const Hud = ({
   notice,
   alerts,
   attackMoveArmed,
+  pingArmed,
   armedAbility,
   map,
   minimap,
@@ -59,6 +63,8 @@ export const Hud = ({
   onAbility,
   onBurrow,
   onFocus,
+  onPing,
+  onCancel,
   menu,
   social,
 }: HudProps) => {
@@ -74,6 +80,12 @@ export const Hud = ({
         </div>
         <TitleCard menu={menu} bodyName={bodyName} seed={seed} onRotate={onRotate} />
       </div>
+      <ActionDock
+        modeActive={placing !== null || attackMoveArmed || armedAbility !== null || pingArmed}
+        pingArmed={pingArmed}
+        onPing={onPing}
+        onCancel={onCancel}
+      />
       <AlertStack alerts={alerts} />
       {activeNotice && <Notice reason={activeNotice.reason} />}
       <div className="bottom-row">

@@ -35,6 +35,8 @@ export interface GameSession {
   stop(): void
   setStance(stance: Stance): void
   armAttackMove(): void
+  armPing(): void
+  cancelModes(): void
   armAbility(slot: number): void
   burrow(burrowed: boolean): void
   focus(tile: Axial): void
@@ -74,6 +76,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let dragStart: { x: number; y: number } | null = null
   let alertState: AlertState = INITIAL_ALERT_STATE
   let attackMoveArmed = false
+  let pingArmed = false
   let armedAbility: AbilityId | null = null
   let previous: Snapshot | null = null
   let announcedAlerts = 0
@@ -222,6 +225,22 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     setAttackMoveArmed(!attackMoveArmed)
   }
 
+  const setPingArmed = (armed: boolean) => {
+    pingArmed = armed
+    useHudStore.setState({ pingArmed: armed })
+  }
+
+  const armPing = () => {
+    setPingArmed(!pingArmed)
+  }
+
+  const cancelModes = () => {
+    setPlacing(null)
+    setAttackMoveArmed(false)
+    setArmedAbility(null)
+    setPingArmed(false)
+  }
+
   const stopSelection = () => {
     if (selection.units.length > 0 && getCamp() !== null) sendOrder({ kind: 'stop', unitIds: selection.units })
   }
@@ -296,6 +315,10 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     dragStart = null
     useHudStore.setState({ selectionRect: null })
     if (event.pointerType === 'touch' && dragged) return
+    if (pingArmed) {
+      if (!dragged) pingAt(event)
+      return setPingArmed(false)
+    }
     if (placing) {
       const tile = renderer.pickTile(event.clientX, event.clientY)
       if (tile) placeBuilding(tile)
@@ -353,19 +376,14 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault()
     if (lastPointerType === 'touch') return
-    if (placing) return setPlacing(null)
-    if (attackMoveArmed) return setAttackMoveArmed(false)
-    if (armedAbility) return setArmedAbility(null)
+    if (pingArmed || placing || attackMoveArmed || armedAbility) return cancelModes()
     issueOrderAt(event)
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
-    if (event.code === 'Escape') {
-      setPlacing(null)
-      setAttackMoveArmed(false)
-      setArmedAbility(null)
-    } else if (event.code === 'KeyF') armAttackMove()
+    if (event.code === 'Escape') cancelModes()
+    else if (event.code === 'KeyF') armAttackMove()
     else if (event.code === 'Digit1' || event.code === 'Digit2') armAbility(event.code === 'Digit1' ? 0 : 1)
     else if (event.code === 'KeyB') toggleBurrow()
     else if (event.code === 'KeyX') stopSelection()
@@ -429,6 +447,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     stop: stopSelection,
     setStance: setSelectionStance,
     armAttackMove,
+    armPing,
+    cancelModes,
     armAbility,
     burrow: burrowSelection,
     focus: (tile) => {

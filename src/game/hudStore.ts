@@ -53,6 +53,8 @@ export interface HudStats {
   alerts: HudAlert[]
   // Left click will A-move the selection.
   attackMoveArmed: boolean
+  // The next tap on the map pings it for the team.
+  pingArmed: boolean
   map: HexMap | null
   minimap: MinimapData | null
   campColors: number[]
@@ -83,6 +85,7 @@ export const INITIAL_HUD: HudStats = {
   notice: null,
   alerts: [],
   attackMoveArmed: false,
+  pingArmed: false,
   map: null,
   minimap: null,
   campColors: [],

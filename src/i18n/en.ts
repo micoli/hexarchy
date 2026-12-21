@@ -10,6 +10,7 @@ export const en: Messages = {
     rotateRight: 'Rotate right',
     help: 'Left click or drag: select · Right click: order or attack · F + click: A-move · X: stop · G: Stance · WASD: camera · Q/E: rotate · Alt + click: ping',
     helpTitle: 'Help',
+    actions: { cancel: 'Cancel', ping: 'Ping the map' },
     collapse: 'Collapse',
     expand: 'Expand',
     resources: { ore: 'Ore', crystal: 'Crystal', population: 'Population', time: 'Time', tier: 'Tier' },

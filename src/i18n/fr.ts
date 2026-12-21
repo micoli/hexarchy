@@ -7,6 +7,7 @@ export const fr = {
     rotateLeft: 'Pivoter à gauche',
     rotateRight: 'Pivoter à droite',
     help: 'Clic gauche ou rectangle : sélectionner · Clic droit : ordonner ou attaquer · F + clic : A-move · X : stop · G : Stance · WASD : caméra · Q/E : pivoter · Alt + clic : ping',
+    actions: { cancel: 'Annuler', ping: 'Signaler sur la carte' },
     helpTitle: 'Aide',
     collapse: 'Replier',
     expand: 'Déplier',
