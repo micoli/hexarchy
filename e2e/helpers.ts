@@ -7,7 +7,7 @@ export const startMatch = async (page: Page, faction: string) => {
   await page.getByRole('option', { name: faction }).click()
   await page.getByRole('button', { name: 'Ajouter un Bot' }).click()
   await page.getByRole('button', { name: 'Lancer la partie' }).click()
-  await expect(page.getByText('Minerai')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Construire' })).toBeVisible()
 }
 
 export const dragSelect = async (page: Page, from: [number, number], to: [number, number]) => {
