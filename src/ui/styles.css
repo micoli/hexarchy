@@ -1086,15 +1086,24 @@ fieldset {
     overflow-y: auto;
   }
 
+  .build-menu {
+    padding-inline: 8px;
+  }
+
   .build-menu ul {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .build-menu .action {
-    gap: 6px;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
     padding: 4px 6px;
     font-size: 12px;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
 
   .action-dock {
