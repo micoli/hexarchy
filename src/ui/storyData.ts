@@ -35,9 +35,9 @@ export const sampleHq: BuildingSnapshot = {
 }
 
 export const sampleSelectedUnits: SelectedUnit[] = [
-  { id: 1, kind: 'warden', hp: 96, shield: 41, stance: 'aggressive', burrowed: false },
-  { id: 2, kind: 'warden', hp: 120, shield: 80, stance: 'aggressive', burrowed: false },
-  { id: 3, kind: 'infantry', hp: 52, shield: 0, stance: 'aggressive', burrowed: false },
+  { id: 1, camp: 0, kind: 'warden', hp: 96, shield: 41, stance: 'aggressive', burrowed: false },
+  { id: 2, camp: 0, kind: 'warden', hp: 120, shield: 80, stance: 'aggressive', burrowed: false },
+  { id: 3, camp: 0, kind: 'infantry', hp: 52, shield: 0, stance: 'aggressive', burrowed: false },
 ]
 
 export const sampleOutcome: Outcome = {

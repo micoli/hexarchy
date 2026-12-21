@@ -58,6 +58,8 @@ export interface GameSessionOptions {
   getCamp(): number | null
   // A Spectateur, or a Camp that fell, sees the whole map and gets no HQ alerts.
   isWatching(): boolean
+  // Lets the viewer select any Camp's units and buildings, without giving Orders.
+  inspect?: boolean
   sendOrder(order: Order): void
   sendPing(tile: Axial): void
 }
@@ -70,7 +72,7 @@ interface Selection {
 const EMPTY_SELECTION: Selection = { units: [], buildingId: null }
 
 export const startGameSession = (canvas: HTMLCanvasElement, options: GameSessionOptions): GameSession => {
-  const { world, settings, getCamp, isWatching, sendOrder, sendPing } = options
+  const { world, settings, getCamp, isWatching, inspect = false, sendOrder, sendPing } = options
   let renderer: GameRenderer | null = null
   let selection = EMPTY_SELECTION
   let placing: BuildingId | null = null
@@ -104,6 +106,10 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const ownUnits = () => latest.units.filter((unit) => unit.camp === getCamp())
   const ownBuildingAt = (tile: Axial) => latest.buildings.find((building) => building.camp === getCamp() && hexEquals(building.tile, tile))
 
+  const selectableUnits = () => (inspect ? latest.units : ownUnits())
+  const selectableBuildingAt = (tile: Axial) =>
+    inspect ? latest.buildings.find((building) => hexEquals(building.tile, tile)) : ownBuildingAt(tile)
+
   const unfinishedBuildingAt = (tile: Axial) => {
     const building = ownBuildingAt(tile)
     return building && !building.complete ? building : undefined
@@ -112,7 +118,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const publishSelection = () => {
     const selectedUnits: SelectedUnit[] = latest.units
       .filter((unit) => selection.units.includes(unit.id))
-      .map(({ id, kind, hp, shield, stance, burrowed }) => ({ id, kind, hp, shield, stance, burrowed }))
+      .map(({ id, camp, kind, hp, shield, stance, burrowed }) => ({ id, camp, kind, hp, shield, stance, burrowed }))
     const selectedBuilding = latest.buildings.find((building) => building.id === selection.buildingId) ?? null
     useHudStore.setState({ selectedUnits, selectedBuilding })
   }
@@ -322,22 +328,22 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let lastTap: { unitId: number; at: number } | null = null
 
   // A double tap on a unit selects every own unit of that kind on screen.
-  const selectTapped = (tapped: { id: number; kind: UnitId }, event: PointerEvent) => {
+  const selectTapped = (tapped: { id: number; camp: number; kind: UnitId }, event: PointerEvent) => {
     const doubled = lastTap !== null && lastTap.unitId === tapped.id && event.timeStamp - lastTap.at < DOUBLE_TAP_MS
     lastTap = { unitId: tapped.id, at: event.timeStamp }
     if (!doubled) return select({ units: [tapped.id], buildingId: null })
     const bounds = canvas.getBoundingClientRect()
     const onScreen = new Set(renderer!.pickUnitsInRect(bounds.left, bounds.top, bounds.right, bounds.bottom))
-    const sameKind = ownUnits().filter((unit) => unit.kind === tapped.kind && onScreen.has(unit.id))
+    const sameKind = selectableUnits().filter((unit) => unit.camp === tapped.camp && unit.kind === tapped.kind && onScreen.has(unit.id))
     select({ units: sameKind.map((unit) => unit.id), buildingId: null })
   }
 
   const clickSelect = (event: PointerEvent) => {
     const unitId = renderer!.pickUnit(event.clientX, event.clientY)
-    const tapped = ownUnits().find((unit) => unit.id === unitId)
+    const tapped = selectableUnits().find((unit) => unit.id === unitId)
     if (tapped) return selectTapped(tapped, event)
     const tile = renderer!.pickTile(event.clientX, event.clientY)
-    const building = tile ? ownBuildingAt(tile) : undefined
+    const building = tile ? selectableBuildingAt(tile) : undefined
     select(building ? { units: [], buildingId: building.id } : EMPTY_SELECTION)
   }
 
@@ -365,12 +371,12 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       renderer.showMarker(tile)
       return sendOrder({ kind: 'amove', unitIds: selection.units, target: tile })
     }
-    if (!dragged && isTouchLike(event) && tapOrders(event)) return
+    if (!dragged && !inspect && isTouchLike(event) && tapOrders(event)) return
     if (!dragged) return clickSelect(event)
-    const own = new Set(ownUnits().map((unit) => unit.id))
+    const selectable = new Set(selectableUnits().map((unit) => unit.id))
     setLassoArmed(false)
     select({
-      units: renderer.pickUnitsInRect(start.x, start.y, event.clientX, event.clientY).filter((id) => own.has(id)),
+      units: renderer.pickUnitsInRect(start.x, start.y, event.clientX, event.clientY).filter((id) => selectable.has(id)),
       buildingId: null,
     })
   }

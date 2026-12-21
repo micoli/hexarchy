@@ -232,7 +232,15 @@ export const en: Messages = {
     eliteNote: '★ Elite unit: their number is capped.',
   },
   net: {
-    menu: { invite: 'Invite', resumeLink: 'Resume link', leave: 'Leave', backToLobby: 'Back to lobby', help: 'Help', phoneUi: 'Phone interface', open: 'Menu' },
+    menu: {
+      invite: 'Invite',
+      resumeLink: 'Resume link',
+      leave: 'Leave',
+      backToLobby: 'Back to lobby',
+      help: 'Help',
+      phoneUi: 'Phone interface',
+      open: 'Menu',
+    },
     confirm: {
       accept: 'Confirm',
       cancel: 'Cancel',
@@ -306,6 +314,6 @@ export const en: Messages = {
     integrityMatch: 'Integrity verified: same final state',
     integrityDrift: 'Drift detected: the final state differs',
     finished: 'Replay finished',
-    cameraHint: 'Free camera: WASD, Q/E to rotate',
+    cameraHint: 'Free camera: WASD, Q/E to rotate. Click or drag to inspect units and buildings',
   },
 }

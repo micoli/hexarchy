@@ -11,6 +11,7 @@ import type { HudAlert } from './alerts'
 
 export interface SelectedUnit {
   id: number
+  camp: number
   kind: UnitId
   hp: number
   shield: number

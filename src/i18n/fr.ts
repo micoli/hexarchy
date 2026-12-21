@@ -325,7 +325,7 @@ export const fr = {
     integrityMatch: 'Intégrité vérifiée : même état final',
     integrityDrift: 'Dérive détectée : l’état final diffère',
     finished: 'Replay terminé',
-    cameraHint: 'Caméra libre : WASD, Q/E pour pivoter',
+    cameraHint: 'Caméra libre : WASD, Q/E pour pivoter. Cliquez ou glissez pour inspecter unités et bâtiments',
   },
 }
 

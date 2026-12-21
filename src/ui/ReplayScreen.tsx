@@ -7,8 +7,10 @@ import { type ReplayPlayer, type ReplayStatus, startReplayPlayer } from '../game
 import { closeReplay } from '../game/replayStore'
 import type { ReplayRecord } from '../shared/replay'
 import { generateMatchWorld } from '../sim/matchWorld'
+import { InspectPanel } from './InspectPanel'
 import { Minimap } from './Minimap'
 import { ReplayBar } from './ReplayBar'
+import { SelectionBox } from './SelectionBox'
 
 const noop = () => {}
 
@@ -24,7 +26,7 @@ export const ReplayScreen = ({ record }: { record: ReplayRecord }) => {
     finished: false,
     integrity: 'pending',
   })
-  const { map, minimap, campColors } = useHudStore()
+  const { map, minimap, campColors, selectedUnits, selectedBuilding, selectionRect } = useHudStore()
 
   useEffect(() => {
     const world = generateMatchWorld({ seed: record.seed, bodyId: record.bodyId, duration: record.duration }, record.camps.length)
@@ -42,6 +44,7 @@ export const ReplayScreen = ({ record }: { record: ReplayRecord }) => {
       preview: player.preview,
       getCamp: () => null,
       isWatching: () => true,
+      inspect: true,
       sendOrder: noop,
       sendPing: noop,
     })
@@ -84,6 +87,7 @@ export const ReplayScreen = ({ record }: { record: ReplayRecord }) => {
   return (
     <main className="game">
       <canvas ref={canvasRef} />
+      <SelectionBox rect={selectionRect} />
       <div className="hud">
         <div className="top-row">
           <ReplayBar
@@ -94,7 +98,16 @@ export const ReplayScreen = ({ record }: { record: ReplayRecord }) => {
           />
         </div>
         <div className="bottom-row">
-          <span />
+          {selectedUnits.length > 0 || selectedBuilding ? (
+            <InspectPanel
+              units={selectedUnits}
+              building={selectedBuilding}
+              campNames={record.camps.map((camp) => camp.name)}
+              campColors={campColors}
+            />
+          ) : (
+            <span />
+          )}
           <div className="side-column">
             <Minimap map={map} data={minimap} campColors={campColors} onFocus={(tile) => sessionRef.current?.focus(tile)} />
           </div>

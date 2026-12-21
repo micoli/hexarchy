@@ -11,7 +11,15 @@ export default meta
 
 export const Workers: StoryObj<typeof SelectionPanel> = {
   args: {
-    units: [1, 2, 3].map((id) => ({ id, kind: 'worker' as const, hp: 40, shield: 0, stance: 'aggressive' as const, burrowed: false })),
+    units: [1, 2, 3].map((id) => ({
+      id,
+      camp: 0,
+      kind: 'worker' as const,
+      hp: 40,
+      shield: 0,
+      stance: 'aggressive' as const,
+      burrowed: false,
+    })),
   },
 }
 export const ShieldedSquad: StoryObj<typeof SelectionPanel> = { args: { units: sampleSelectedUnits } }
