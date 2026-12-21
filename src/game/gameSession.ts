@@ -6,7 +6,7 @@ import { CAMP_COLORS } from '../content/campColors'
 import { findCelestialBody } from '../content/celestialBodies'
 import type { Stance } from '../content/combat'
 import { activeAbilitiesOf } from '../content/factions'
-import type { UnitId } from '../content/units'
+import { UNITS, type UnitId } from '../content/units'
 import { createGameRenderer, type GameRenderer } from '../render/gameRenderer'
 import { decodeBits } from '../shared/bits'
 import { TICK_DURATION_MS } from '../shared/constants'
@@ -36,6 +36,8 @@ export interface GameSession {
   setStance(stance: Stance): void
   armAttackMove(): void
   armPing(): void
+  armLasso(): void
+  selectArmy(): void
   cancelModes(): void
   armAbility(slot: number): void
   burrow(burrowed: boolean): void
@@ -77,6 +79,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let alertState: AlertState = INITIAL_ALERT_STATE
   let attackMoveArmed = false
   let pingArmed = false
+  let lassoArmed = false
   let armedAbility: AbilityId | null = null
   let previous: Snapshot | null = null
   let announcedAlerts = 0
@@ -234,7 +237,20 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     setPingArmed(!pingArmed)
   }
 
+  const setLassoArmed = (armed: boolean) => {
+    lassoArmed = armed
+    useHudStore.setState({ lassoArmed: armed })
+  }
+
+  const armLasso = () => setLassoArmed(!lassoArmed)
+
+  const selectArmy = () => {
+    const army = ownUnits().filter((unit) => UNITS[unit.kind].attack !== null)
+    select({ units: army.map((unit) => unit.id), buildingId: null })
+  }
+
   const cancelModes = () => {
+    setLassoArmed(false)
     setPlacing(null)
     setAttackMoveArmed(false)
     setArmedAbility(null)
@@ -288,7 +304,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       const effect = ABILITIES[armedAbility].effect
       renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY), effect && 'radius' in effect ? effect.radius : 1)
     }
-    if (!dragStart || !isDrag(event) || placing || event.pointerType === 'touch') return
+    if (!dragStart || !isDrag(event) || placing) return
+    if (event.pointerType === 'touch' && !lassoArmed) return
     const bounds = canvas.getBoundingClientRect()
     useHudStore.setState({
       selectionRect: {
@@ -314,7 +331,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const start = dragStart
     dragStart = null
     useHudStore.setState({ selectionRect: null })
-    if (event.pointerType === 'touch' && dragged) return
+    if (event.pointerType === 'touch' && dragged && !lassoArmed) return
     if (pingArmed) {
       if (!dragged) pingAt(event)
       return setPingArmed(false)
@@ -335,6 +352,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     if (!dragged && event.pointerType === 'touch' && tapOrders(event)) return
     if (!dragged) return clickSelect(event)
     const own = new Set(ownUnits().map((unit) => unit.id))
+    setLassoArmed(false)
     select({
       units: renderer.pickUnitsInRect(start.x, start.y, event.clientX, event.clientY).filter((id) => own.has(id)),
       buildingId: null,
@@ -421,7 +439,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   renderer = createGameRenderer(canvas, world.map, { palette: body.palette, background: body.background })
   renderer.setSnapshot(options.preview, performance.now())
   renderer.start(TICK_DURATION_MS)
-  cleanups.push(attachCameraInput(canvas, renderer.camera))
+  cleanups.push(attachCameraInput(canvas, renderer.camera, () => lassoArmed))
   const onResize = () => renderer?.resize()
   window.addEventListener('resize', onResize)
   window.addEventListener('keydown', onKeyDown)
@@ -448,6 +466,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     setStance: setSelectionStance,
     armAttackMove,
     armPing,
+    armLasso,
+    selectArmy,
     cancelModes,
     armAbility,
     burrow: burrowSelection,

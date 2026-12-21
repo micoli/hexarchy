@@ -15,7 +15,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
 }
 
-export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera) => {
+export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera, isPanDisabled: () => boolean = () => false) => {
   const pressed = new Set<string>()
   const touches = new Map<number, { x: number; y: number }>()
   let dragging = false
@@ -65,6 +65,7 @@ export const attachCameraInput = (canvas: HTMLCanvasElement, camera: IsoCamera) 
     const dx = event.clientX - previous.x
     const dy = event.clientY - previous.y
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (touches.size === 1 && isPanDisabled()) return
     if (touches.size === 1) return camera.panByPixels(dx, dy, canvas.clientHeight)
     if (touches.size !== 2) return
     camera.panByPixels(dx / 2, dy / 2, canvas.clientHeight)

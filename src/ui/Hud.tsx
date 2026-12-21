@@ -30,6 +30,8 @@ export interface HudActions {
   onBurrow(burrowed: boolean): void
   onFocus(tile: Axial): void
   onPing(): void
+  onLasso(): void
+  onSelectArmy(): void
   onCancel(): void
 }
 
@@ -48,6 +50,7 @@ export const Hud = ({
   alerts,
   attackMoveArmed,
   pingArmed,
+  lassoArmed,
   armedAbility,
   map,
   minimap,
@@ -64,6 +67,8 @@ export const Hud = ({
   onBurrow,
   onFocus,
   onPing,
+  onLasso,
+  onSelectArmy,
   onCancel,
   menu,
   social,
@@ -81,9 +86,12 @@ export const Hud = ({
         <TitleCard menu={menu} bodyName={bodyName} seed={seed} onRotate={onRotate} />
       </div>
       <ActionDock
-        modeActive={placing !== null || attackMoveArmed || armedAbility !== null || pingArmed}
+        modeActive={placing !== null || attackMoveArmed || armedAbility !== null || pingArmed || lassoArmed}
         pingArmed={pingArmed}
+        lassoArmed={lassoArmed}
         onPing={onPing}
+        onLasso={onLasso}
+        onSelectArmy={onSelectArmy}
         onCancel={onCancel}
       />
       <AlertStack alerts={alerts} />

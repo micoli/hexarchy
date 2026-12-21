@@ -55,6 +55,8 @@ export interface HudStats {
   attackMoveArmed: boolean
   // The next tap on the map pings it for the team.
   pingArmed: boolean
+  // A one-finger drag draws a selection rectangle in place of panning.
+  lassoArmed: boolean
   map: HexMap | null
   minimap: MinimapData | null
   campColors: number[]
@@ -86,6 +88,7 @@ export const INITIAL_HUD: HudStats = {
   alerts: [],
   attackMoveArmed: false,
   pingArmed: false,
+  lassoArmed: false,
   map: null,
   minimap: null,
   campColors: [],

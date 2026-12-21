@@ -82,6 +82,8 @@ export const GameScreen = ({ connection, room, menu, social }: GameScreenProps) 
           onAbility={(slot) => sessionRef.current?.armAbility(slot)}
           onBurrow={(burrowed) => sessionRef.current?.burrow(burrowed)}
           onFocus={(tile) => sessionRef.current?.focus(tile)}
+          onLasso={() => sessionRef.current?.armLasso()}
+          onSelectArmy={() => sessionRef.current?.selectArmy()}
           onPing={() => sessionRef.current?.armPing()}
           onCancel={() => sessionRef.current?.cancelModes()}
         />
