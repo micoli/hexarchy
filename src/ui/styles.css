@@ -1029,3 +1029,84 @@ fieldset {
   color: var(--alert);
   border-color: var(--alert);
 }
+
+@media (pointer: coarse), (max-width: 700px), (max-height: 520px) {
+  .hud {
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+  }
+
+  .top-row,
+  .bottom-row {
+    gap: 6px;
+  }
+
+  .top-row {
+    flex-wrap: wrap;
+  }
+
+  .help {
+    display: none;
+  }
+
+  .resource-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .resource-bar .value {
+    font-size: 14px;
+  }
+
+  .minimap canvas {
+    width: 112px;
+    height: 112px;
+  }
+
+  .production,
+  .build-menu,
+  .selection {
+    min-width: 0;
+    max-width: 44vw;
+  }
+
+  .selection {
+    max-height: calc(100dvh - 170px);
+  }
+
+  .chip,
+  .action,
+  .ability {
+    min-height: 40px;
+  }
+
+  .side-column {
+    width: 220px;
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+  }
+
+  .build-menu ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .build-menu .action {
+    gap: 6px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .action-dock {
+    right: calc(max(6px, env(safe-area-inset-right)) + 228px);
+    top: auto;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    transform: none;
+    flex-direction: row-reverse;
+  }
+
+  .dock-button {
+    width: 44px;
+    height: 44px;
+  }
+}
