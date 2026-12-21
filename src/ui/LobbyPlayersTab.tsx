@@ -7,16 +7,17 @@ interface LobbyPlayersTabProps {
   players: PlayerView[]
   selfId: string
   maxCamps: number
+  botsOnly?: boolean
   actions: LobbyActions
 }
 
-export const LobbyPlayersTab = ({ players, selfId, maxCamps, actions }: LobbyPlayersTabProps) => {
+export const LobbyPlayersTab = ({ players, selfId, maxCamps, botsOnly = false, actions }: LobbyPlayersTabProps) => {
   const { t } = useI18n()
   const viewerIsHost = players.find((player) => player.id === selfId)?.isHost ?? false
   const seated = players.filter((player) => player.role === 'player')
   const spectators = players.filter((player) => player.role === 'spectator')
   const takenColors = seated.map((player) => player.colorIndex)
-  const full = seated.length >= maxCamps
+  const full = (botsOnly ? seated.filter((player) => player.isBot) : seated).length >= maxCamps
   return (
     <div>
       <ul className="player-list">

@@ -97,6 +97,23 @@ describe('lobby rights and rules', () => {
     expect(selfOf(guest).ready).toBe(false)
   })
 
+  it('seats only the Bots, and the humans spectate, in Bots only mode', () => {
+    const { net, host, guest } = prepareGame()
+    host.session.act({ kind: 'configure', changes: { botsOnly: true } })
+    host.session.act({ kind: 'start' })
+    net.step(2)
+    expect(lobbyOf(guest).phase).toBe('lobby')
+    host.session.act({ kind: 'addBot' })
+    host.session.act({ kind: 'addBot' })
+    host.session.act({ kind: 'start' })
+    net.step(2)
+    const room = lobbyOf(guest)
+    expect(room.phase).toBe('playing')
+    expect(room.campCount).toBe(2)
+    expect(room.players.filter((player) => player.role === 'player').every((player) => player.isBot)).toBe(true)
+    expect(selfOf(guest).role).toBe('spectator')
+  })
+
   it('keeps the number of Camps within the places taken', () => {
     const { net, host, guest } = prepareGame()
     host.session.act({ kind: 'configure', changes: { maxCamps: 2 } })

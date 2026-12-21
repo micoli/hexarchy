@@ -143,7 +143,14 @@ export const samplePlayers: PlayerView[] = [
   },
 ]
 
-export const sampleSettings: LobbySettings = { bodyId: 'cinder-moon', seed: 900521950, duration: 10, maxCamps: 4, botDifficulty: 'normal' }
+export const sampleSettings: LobbySettings = {
+  bodyId: 'cinder-moon',
+  seed: 900521950,
+  duration: 10,
+  maxCamps: 4,
+  botDifficulty: 'normal',
+  botsOnly: false,
+}
 
 export const sampleRoom: RoomState = {
   phase: 'lobby',

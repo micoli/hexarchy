@@ -64,6 +64,16 @@ export const LobbyGameTab = ({ settings, editable, onConfigure }: LobbyGameTabPr
         options={BOT_DIFFICULTIES.map((value) => ({ value, label: t.lobby.difficulty[value] }))}
         onPick={(botDifficulty) => onConfigure({ botDifficulty })}
       />
+      <ChoiceGroup
+        label={t.lobby.game.botsOnly}
+        value={settings.botsOnly ? 'bots' : 'all'}
+        disabled={!editable}
+        options={[
+          { value: 'all', label: t.lobby.game.humansAndBots },
+          { value: 'bots', label: t.lobby.game.onlyBots },
+        ]}
+        onPick={(who) => onConfigure({ botsOnly: who === 'bots' })}
+      />
       {!editable && <p className="hint">{t.lobby.game.hostOnly}</p>}
     </div>
   )

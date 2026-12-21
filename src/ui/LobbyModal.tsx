@@ -24,8 +24,9 @@ export const LobbyModal = ({ room, selfId, code, actions, onInvite, onLeave }: L
   const self = room.players.find((player) => player.id === selfId)
   const isHost = self?.isHost ?? false
   const seated = room.players.filter((player) => player.role === 'player')
+  const botsOnly = room.settings.botsOnly
   const humansReady = seated.every((player) => player.isHost || player.isBot || (player.ready && player.presence === 'connected'))
-  const canStart = seated.length >= MIN_CAMPS && humansReady
+  const canStart = botsOnly ? seated.filter((player) => player.isBot).length >= MIN_CAMPS : seated.length >= MIN_CAMPS && humansReady
   return (
     <div className="lobby-backdrop">
       <section className="panel lobby" role="dialog" aria-label={t.lobby.title}>
@@ -37,7 +38,13 @@ export const LobbyModal = ({ room, selfId, code, actions, onInvite, onLeave }: L
         <LobbyTabBar active={tab} onSelect={setTab} />
         <div className="lobby-body">
           {tab === 'players' && (
-            <LobbyPlayersTab players={room.players} selfId={selfId} maxCamps={room.settings.maxCamps} actions={actions} />
+            <LobbyPlayersTab
+              players={room.players}
+              selfId={selfId}
+              maxCamps={room.settings.maxCamps}
+              botsOnly={botsOnly}
+              actions={actions}
+            />
           )}
           {tab === 'game' && <LobbyGameTab settings={room.settings} editable={isHost} onConfigure={actions.onConfigure} />}
           {tab === 'preview' && <LobbyPreviewTab bodyId={room.settings.bodyId} />}

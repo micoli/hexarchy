@@ -11,6 +11,8 @@ export interface LobbySettings {
   duration: MatchDuration
   maxCamps: number
   botDifficulty: BotDifficulty
+  // Only Bots play; every human watches as Spectateur.
+  botsOnly: boolean
 }
 
 export type Presence = 'connected' | 'away'

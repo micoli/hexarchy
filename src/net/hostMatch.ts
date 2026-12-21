@@ -100,6 +100,7 @@ export class HostMatch {
       duration: DEFAULT_DURATION,
       maxCamps: MAX_CAMPS,
       botDifficulty: DEFAULT_BOT_DIFFICULTY,
+      botsOnly: false,
     }
   }
 
@@ -111,7 +112,7 @@ export class HostMatch {
 
   static restore(deps: HostMatchDeps, save: MatchSave): HostMatch {
     const match = new HostMatch(deps)
-    match.settings = { ...save.settings }
+    match.settings = { ...save.settings, botsOnly: save.settings.botsOnly ?? false }
     match.phase = save.phase
     match.campCount = save.campCount
     match.log = [...save.orders]
@@ -283,6 +284,12 @@ export class HostMatch {
     return this.members.filter((member) => member.role === 'player').length
   }
 
+  // Humans do not take a Camp slot when only Bots play.
+  private seatedCount() {
+    if (!this.settings.botsOnly) return this.playerCount()
+    return this.members.filter((member) => member.isBot).length
+  }
+
   private freeColor() {
     const used = new Set(this.members.filter((member) => member.role === 'player').map((member) => member.colorIndex))
     return CAMP_COLORS.findIndex((_, index) => !used.has(index))
@@ -351,6 +358,7 @@ export class HostMatch {
       next.maxCamps = Math.min(MAX_CAMPS, Math.max(MIN_CAMPS, this.playerCount(), changes.maxCamps))
     }
     if (changes.botDifficulty !== undefined && BOT_DIFFICULTIES.includes(changes.botDifficulty)) next.botDifficulty = changes.botDifficulty
+    if (typeof changes.botsOnly === 'boolean') next.botsOnly = changes.botsOnly
     if (JSON.stringify(next) === JSON.stringify(this.settings)) return
     this.settings = next
     for (const member of this.members) if (!member.isBot && !member.isHost) member.ready = false
@@ -358,7 +366,7 @@ export class HostMatch {
   }
 
   private addBot() {
-    if (this.phase !== 'lobby' || this.playerCount() >= this.settings.maxCamps) return
+    if (this.phase !== 'lobby' || this.seatedCount() >= this.settings.maxCamps) return
     const number = ++this.nextBotNumber
     this.addMember(`bot-${number}`, `Bot ${number}`, { isBot: true, factionId: FACTIONS[number % FACTIONS.length]!.id })
   }
@@ -400,8 +408,11 @@ export class HostMatch {
   }
 
   private start() {
-    const players = this.members.filter((member) => member.role === 'player')
-    if (this.phase !== 'lobby' || players.length < MIN_CAMPS || !this.everyoneReady()) return
+    if (this.phase !== 'lobby') return
+    const botsOnly = this.settings.botsOnly
+    const players = botsOnly ? this.members.filter((member) => member.isBot) : this.members.filter((member) => member.role === 'player')
+    if (players.length < MIN_CAMPS || (!botsOnly && !this.everyoneReady())) return
+    if (botsOnly) this.seatBotsOnly()
     players.forEach((player, camp) => {
       player.camp = camp
       player.eliminated = false
@@ -414,6 +425,18 @@ export class HostMatch {
     this.recentEvents = []
     this.startDriver(0)
     this.touch()
+  }
+
+  private seatBotsOnly() {
+    for (const member of this.members) {
+      if (member.isBot) continue
+      member.role = 'spectator'
+      member.colorIndex = NO_COLOR
+    }
+    for (const bot of this.members.filter((member) => member.isBot)) {
+      bot.role = 'player'
+      if (bot.colorIndex === NO_COLOR) bot.colorIndex = this.freeColor()
+    }
   }
 
   private handControl(member: Member, bot: LobbySettings['botDifficulty'] | null) {
