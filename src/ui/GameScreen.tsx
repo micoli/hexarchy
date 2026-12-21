@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { MATCH_PRESETS } from '../content/matchPresets'
 import { type GameSession, startGameSession } from '../game/gameSession'
 import { useHudStore } from '../game/hudStore'
@@ -13,13 +13,15 @@ import { SelectionBox } from './SelectionBox'
 interface GameScreenProps {
   connection: Connection
   room: RoomState
+  menu?: ReactNode
+  social?: ReactNode
 }
 
 // The map depends on the settings and on how many Camps start, so it changes when the Lobby does.
 const previewCamps = (room: RoomState) =>
   room.phase === 'playing' ? room.campCount : Math.max(2, room.players.filter((player) => player.role === 'player').length)
 
-export const GameScreen = ({ connection, room }: GameScreenProps) => {
+export const GameScreen = ({ connection, room, menu, social }: GameScreenProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sessionRef = useRef<GameSession | null>(null)
   const { selectionRect, ...hud } = useHudStore()
@@ -67,6 +69,8 @@ export const GameScreen = ({ connection, room }: GameScreenProps) => {
       {room.phase === 'playing' && (
         <Hud
           {...hud}
+          menu={menu}
+          social={social}
           onRotate={(direction) => sessionRef.current?.rotate(direction)}
           onBuild={(building) => sessionRef.current?.startPlacement(building)}
           onCancelPlacement={() => sessionRef.current?.cancelPlacement()}

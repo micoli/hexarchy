@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { CHAT_MAX_LENGTH } from '../content/netRules'
 import { useI18n } from '../i18n/language'
 import type { ChatMessage } from '../shared/lobby'
+import { CollapsiblePanel } from './CollapsiblePanel'
 
 interface ChatPanelProps {
   messages: ChatMessage[]
@@ -20,8 +21,7 @@ export const ChatPanel = ({ messages, onSend }: ChatPanelProps) => {
     setText('')
   }
   return (
-    <section className="panel chat">
-      <h2>{t.net.chat.title}</h2>
+    <CollapsiblePanel className="chat" title={t.net.chat.title} storageKey="chat">
       <ul className="chat-lines">
         {messages.length === 0 && <li className="hint">{t.net.chat.empty}</li>}
         {messages.slice(-VISIBLE_MESSAGES).map((message) => (
@@ -43,6 +43,6 @@ export const ChatPanel = ({ messages, onSend }: ChatPanelProps) => {
           {t.net.chat.send}
         </button>
       </form>
-    </section>
+    </CollapsiblePanel>
   )
 }

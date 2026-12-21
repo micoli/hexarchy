@@ -9,6 +9,9 @@ export const en: Messages = {
     rotateLeft: 'Rotate left',
     rotateRight: 'Rotate right',
     help: 'Left click or drag: select · Right click: order or attack · F + click: A-move · X: stop · G: Stance · WASD: camera · Q/E: rotate · Alt + click: ping',
+    helpTitle: 'Help',
+    collapse: 'Collapse',
+    expand: 'Expand',
     resources: { ore: 'Ore', crystal: 'Crystal', population: 'Population', time: 'Time', tier: 'Tier' },
     build: {
       title: 'Build',
@@ -216,7 +219,13 @@ export const en: Messages = {
     swarm: { name: 'Swarm', summary: 'Many cheap units, regeneration' },
   },
   net: {
-    menu: { invite: 'Invite', resumeLink: 'Resume link', leave: 'Leave', backToLobby: 'Back to lobby' },
+    menu: { invite: 'Invite', resumeLink: 'Resume link', leave: 'Leave', backToLobby: 'Back to lobby', open: 'Menu' },
+    confirm: {
+      accept: 'Confirm',
+      cancel: 'Cancel',
+      backToLobby: { title: 'Back to lobby', message: 'Send every player back to the lobby? The current match will be interrupted.' },
+      leave: { title: 'Leave the game', message: 'Leave the current game? You can rejoin with your resume link.' },
+    },
     invite: {
       title: 'Invite players',
       code: 'Game code',

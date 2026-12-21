@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n/language'
 import type { PlayerView } from '../shared/lobby'
+import { CollapsiblePanel } from './CollapsiblePanel'
 import { ColorDot } from './ColorDot'
 
 interface RosterPanelProps {
@@ -18,8 +19,7 @@ export const RosterPanel = ({ players, selfId }: RosterPanelProps) => {
     return null
   }
   return (
-    <section className="panel roster">
-      <h2>{t.net.roster.title}</h2>
+    <CollapsiblePanel className="roster" title={t.net.roster.title} storageKey="roster">
       <ul>
         {seated.map((player) => (
           <li key={player.id} className={player.id === selfId ? 'self' : undefined}>
@@ -34,6 +34,6 @@ export const RosterPanel = ({ players, selfId }: RosterPanelProps) => {
           {t.net.roster.spectator} : {spectators.map((player) => player.name).join(', ')}
         </p>
       )}
-    </section>
+    </CollapsiblePanel>
   )
 }

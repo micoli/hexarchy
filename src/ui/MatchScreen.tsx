@@ -50,7 +50,29 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
     <main className="game">
       {room && selfId ? (
         <>
-          <GameScreen connection={connection} room={room} />
+          <GameScreen
+            connection={connection}
+            room={room}
+            social={
+              room.phase === 'lobby' ? undefined : (
+                <div className="social">
+                  <RosterPanel players={room.players} selfId={selfId} />
+                  <ChatPanel messages={room.chat} onSend={(text) => connection.session.act({ kind: 'chat', text })} />
+                </div>
+              )
+            }
+            menu={
+              room.phase === 'lobby' ? undefined : (
+                <SessionMenu
+                  canReturnToLobby={self?.isHost ?? false}
+                  onInvite={() => setDialog('invite')}
+                  onResumeLink={() => setDialog('resume')}
+                  onBackToLobby={() => connection.session.act({ kind: 'backToLobby' })}
+                  onLeave={closeConnection}
+                />
+              )
+            }
+          />
           {room.phase === 'lobby' ? (
             <LobbyModal
               room={room}
@@ -62,17 +84,6 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
             />
           ) : (
             <>
-              <SessionMenu
-                canReturnToLobby={self?.isHost ?? false}
-                onInvite={() => setDialog('invite')}
-                onResumeLink={() => setDialog('resume')}
-                onBackToLobby={() => connection.session.act({ kind: 'backToLobby' })}
-                onLeave={closeConnection}
-              />
-              <div className="social">
-                <RosterPanel players={room.players} selfId={selfId} />
-                <ChatPanel messages={room.chat} onSend={(text) => connection.session.act({ kind: 'chat', text })} />
-              </div>
               {spectating && <SpectatorBanner eliminated={self?.eliminated === true} />}
               {outcome && !dismissedOutcome && (
                 <OutcomePanel

@@ -7,6 +7,9 @@ export const fr = {
     rotateLeft: 'Pivoter à gauche',
     rotateRight: 'Pivoter à droite',
     help: 'Clic gauche ou rectangle : sélectionner · Clic droit : ordonner ou attaquer · F + clic : A-move · X : stop · G : Stance · WASD : caméra · Q/E : pivoter · Alt + clic : ping',
+    helpTitle: 'Aide',
+    collapse: 'Replier',
+    expand: 'Déplier',
     resources: { ore: 'Minerai', crystal: 'Cristal', population: 'Population', time: 'Temps', tier: 'Palier' },
     build: {
       title: 'Construire',
@@ -217,7 +220,13 @@ export const fr = {
     swarm: { name: 'Essaim', summary: 'Unités nombreuses, bon marché, régénération' },
   },
   net: {
-    menu: { invite: 'Inviter', resumeLink: 'Lien de reprise', leave: 'Quitter', backToLobby: 'Retour au salon' },
+    menu: { invite: 'Inviter', resumeLink: 'Lien de reprise', leave: 'Quitter', backToLobby: 'Retour au salon', open: 'Menu' },
+    confirm: {
+      accept: 'Confirmer',
+      cancel: 'Annuler',
+      backToLobby: { title: 'Retour au salon', message: 'Retourner au salon pour tous les joueurs ? La partie en cours sera interrompue.' },
+      leave: { title: 'Quitter la partie', message: 'Quitter la partie en cours ? Vous pourrez reprendre avec votre lien de reprise.' },
+    },
     invite: {
       title: 'Inviter des joueurs',
       code: 'Code de partie',

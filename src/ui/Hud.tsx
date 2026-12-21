@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { BuildingId } from '../content/buildings'
 import type { Stance } from '../content/combat'
 import type { UnitId } from '../content/units'
@@ -6,14 +7,14 @@ import { useI18n } from '../i18n/language'
 import type { Axial } from '../shared/hex'
 import { AbilityBar } from './AbilityBar'
 import { AlertStack } from './AlertStack'
-import { AudioControls } from './AudioControls'
 import { BuildMenu } from './BuildMenu'
-import { LanguageSwitcher } from './LanguageSwitcher'
+import { CollapsiblePanel } from './CollapsiblePanel'
 import { Minimap } from './Minimap'
 import { Notice } from './Notice'
 import { ProductionPanel } from './ProductionPanel'
 import { ResourceBar } from './ResourceBar'
 import { SelectionPanel } from './SelectionPanel'
+import { TitleCard } from './TitleCard'
 
 export interface HudActions {
   onRotate(direction: 1 | -1): void
@@ -29,7 +30,7 @@ export interface HudActions {
   onFocus(tile: Axial): void
 }
 
-type HudProps = HudStats & HudActions
+type HudProps = HudStats & HudActions & { menu?: ReactNode; social?: ReactNode }
 
 export const Hud = ({
   tick,
@@ -58,6 +59,8 @@ export const Hud = ({
   onAbility,
   onBurrow,
   onFocus,
+  menu,
+  social,
 }: HudProps) => {
   const { t } = useI18n()
   const bodyName = t.bodies[bodyId as keyof typeof t.bodies] ?? bodyId
@@ -65,24 +68,11 @@ export const Hud = ({
   return (
     <div className="hud">
       <div className="top-row">
-        <ResourceBar camp={camp} tick={tick} duration={duration} />
-        <header className="panel meta">
-          <h1>{t.title}</h1>
-          <span className="label">{t.hud.body}</span>
-          <span className="value">{bodyName}</span>
-          <span className="label">{t.hud.seed}</span>
-          <span className="value">{seed}</span>
-          <div className="actions">
-            <button className="chip" aria-label={t.hud.rotateLeft} onClick={() => onRotate(-1)}>
-              ⟲
-            </button>
-            <button className="chip" aria-label={t.hud.rotateRight} onClick={() => onRotate(1)}>
-              ⟳
-            </button>
-            <LanguageSwitcher />
-            <AudioControls />
-          </div>
-        </header>
+        <div className="top-left">
+          <ResourceBar camp={camp} tick={tick} duration={duration} />
+          {social}
+        </div>
+        <TitleCard menu={menu} bodyName={bodyName} seed={seed} onRotate={onRotate} />
       </div>
       <AlertStack alerts={alerts} />
       {activeNotice && <Notice reason={activeNotice.reason} />}
@@ -111,7 +101,9 @@ export const Hud = ({
             onBurrow={onBurrow}
           />
         )}
-        <footer className="panel help">{t.hud.help}</footer>
+        <CollapsiblePanel className="help" title={t.hud.helpTitle} storageKey="help">
+          {t.hud.help}
+        </CollapsiblePanel>
         <div className="side-column">
           <Minimap map={map} data={minimap} campColors={campColors} onFocus={onFocus} />
           {camp && (

@@ -101,7 +101,26 @@ body,
 
 .resource-bar {
   display: flex;
-  gap: 28px;
+  align-items: baseline;
+  gap: 16px;
+  padding: 3px 14px;
+}
+
+.resource-bar .stat {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.resource-bar .value {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--glow);
+  white-space: nowrap;
+}
+
+.resource-bar .value.warn {
+  color: var(--alert);
 }
 
 .stat {
@@ -121,8 +140,101 @@ body,
   align-items: baseline;
 }
 
-.meta h1 {
+.meta-head {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.meta-head h1 {
+  margin: 0;
+  flex: 1;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.panel-head.collapsed {
+  margin-bottom: 0;
+}
+
+.collapse-toggle {
+  padding: 0 6px;
+  line-height: 1.3;
+}
+
+.burger {
+  padding: 0 8px;
+  font-size: 16px;
+}
+
+.floating {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: rgba(5, 14, 24, 0.96);
+  border: 1px solid var(--line);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.floating [role="menu"],
+.floating [role="listbox"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item,
+.select-option {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 6px 14px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible,
+.select-option.active {
+  background: rgba(125, 249, 255, 0.12);
+  color: var(--glow);
+  outline: none;
+}
+
+.select-option[aria-selected="true"] {
+  color: var(--glow);
+}
+
+.select-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  text-transform: inherit;
+}
+
+.select-trigger:disabled {
+  cursor: default;
 }
 
 .meta .actions {
@@ -533,26 +645,35 @@ body,
   border: 1px solid var(--line);
 }
 
-.session-menu {
-  position: absolute;
-  top: 124px;
-  right: 12px;
+.social {
   display: flex;
-  gap: 6px;
-  padding: 4px 12px;
-  z-index: 5;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  width: 0;
+  min-width: 100%;
 }
 
-.social {
-  position: absolute;
-  left: 12px;
-  top: 92px;
-  width: 260px;
+.social .panel {
+  flex: 0 0 calc(100% / 3);
+  padding: 6px 10px;
+  min-width: 0;
+}
+
+.social .chat .row {
+  flex-wrap: wrap;
+}
+
+.social .panel.collapsed {
+  flex: 0 0 auto;
+}
+
+.top-left {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  z-index: 5;
-  pointer-events: none;
+  width: fit-content;
 }
 
 .roster ul,
@@ -631,7 +752,7 @@ fieldset {
 }
 
 .stat .value.big {
-  font-size: 30px;
+  font-size: 18px;
 }
 
 .side-column {

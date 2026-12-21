@@ -1,5 +1,6 @@
 import { FACTIONS } from '../content/factions'
 import { useI18n } from '../i18n/language'
+import { Select } from './Select'
 
 interface FactionSelectProps {
   value: string
@@ -10,13 +11,6 @@ interface FactionSelectProps {
 
 export const FactionSelect = ({ value, disabled, label, onPick }: FactionSelectProps) => {
   const { t } = useI18n()
-  return (
-    <select className="field" value={value} disabled={disabled} aria-label={label} onChange={(event) => onPick(event.target.value)}>
-      {FACTIONS.map(({ id }) => (
-        <option key={id} value={id}>
-          {t.factions[id].name}
-        </option>
-      ))}
-    </select>
-  )
+  const options = FACTIONS.map(({ id }) => ({ value: id as string, label: t.factions[id].name }))
+  return <Select label={label} options={options} value={value} disabled={disabled} onPick={onPick} />
 }

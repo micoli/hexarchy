@@ -1,6 +1,5 @@
 import { useI18n } from '../i18n/language'
 import type { CampSnapshot } from '../shared/snapshot'
-import { SegmentBar } from './SegmentBar'
 
 interface ResourceBarProps {
   camp: CampSnapshot | null
@@ -15,33 +14,34 @@ const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(
 export const ResourceBar = ({ camp, tick, duration }: ResourceBarProps) => {
   const { t } = useI18n()
   const seconds = Math.floor(tick / TICKS_PER_SECOND)
+  const population = camp?.population ?? 0
+  const populationCap = camp?.populationCap ?? 0
   return (
     <section className="panel resource-bar">
-      <div className="stat">
+      <span className="stat">
         <span className="label">{t.hud.resources.ore}</span>
-        <span className="value big">{camp?.ore ?? 0}</span>
-      </div>
-      <div className="stat">
+        <span className="value">{camp?.ore ?? 0}</span>
+      </span>
+      <span className="stat">
         <span className="label">{t.hud.resources.crystal}</span>
-        <span className="value big">{camp?.crystal ?? 0}</span>
-      </div>
-      <div className="stat">
+        <span className="value">{camp?.crystal ?? 0}</span>
+      </span>
+      <span className="stat">
         <span className="label">{t.hud.resources.tier}</span>
-        <span className="value big">{camp?.tier ?? 1}</span>
-      </div>
-      <div className="stat">
+        <span className="value">{camp?.tier ?? 1}</span>
+      </span>
+      <span className="stat">
         <span className="label">{t.hud.resources.population}</span>
-        <span className="value big">
-          {camp?.population ?? 0}/{camp?.populationCap ?? 0}
+        <span className={populationCap > 0 && population >= populationCap ? 'value warn' : 'value'}>
+          {population}/{populationCap}
         </span>
-        <SegmentBar value={camp?.population ?? 0} total={camp?.populationCap ?? 0} segments={12} />
-      </div>
-      <div className="stat">
+      </span>
+      <span className="stat">
         <span className="label">{t.hud.resources.time}</span>
-        <span className="value big">
+        <span className="value">
           {clock(seconds)} / {clock(duration * 60)}
         </span>
-      </div>
+      </span>
     </section>
   )
 }

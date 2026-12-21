@@ -4,6 +4,7 @@ import type { MinimapData } from '../game/hudStore'
 import { useI18n } from '../i18n/language'
 import type { Axial } from '../shared/hex'
 import { type HexMap, tileAt } from '../shared/hexMap'
+import { CollapsiblePanel } from './CollapsiblePanel'
 
 interface MinimapProps {
   map: HexMap | null
@@ -86,9 +87,8 @@ export const Minimap = ({ map, data, campColors, onFocus }: MinimapProps) => {
   }
 
   return (
-    <section className="panel minimap">
-      <h2>{t.hud.minimap.title}</h2>
+    <CollapsiblePanel className="minimap" title={t.hud.minimap.title} storageKey="minimap">
       <canvas ref={canvasRef} width={SIZE} height={SIZE} onClick={onClick} />
-    </section>
+    </CollapsiblePanel>
   )
 }
