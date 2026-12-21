@@ -5,5 +5,5 @@ export default defineConfig({
   plugins: [react()],
   worker: { format: 'es' },
   build: { sourcemap: 'hidden' },
-  test: { server: { deps: { inline: ['@micoli/p2p-game'] } } },
+  test: { exclude: ['e2e/**', 'node_modules/**'], server: { deps: { inline: ['@micoli/p2p-game'] } } },
 })
