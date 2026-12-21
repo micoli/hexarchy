@@ -71,6 +71,8 @@ const WHITE = new Color(0xffffff)
 const UP = new Vector3(0, 1, 0)
 const UNIT_MODEL_SCALE = 1.4
 const BUILDING_MODEL_SCALE = 0.9
+// Models are built with hex corners on their X axis, Cases have theirs on Z.
+const BUILDING_MODEL_YAW = Math.PI / 6
 const SPINNER_PHASE = 0.7
 const SPINNER_RADIANS_PER_MS = 0.04
 const MODEL_ROOT = `${import.meta.env.BASE_URL}models`
@@ -521,7 +523,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
           x,
           ground,
           z,
-          0,
+          BUILDING_MODEL_YAW,
           BUILDING_MODEL_SCALE,
           BUILDING_MODEL_SCALE * growth,
           BUILDING_MODEL_SCALE,
