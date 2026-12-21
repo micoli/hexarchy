@@ -13,7 +13,7 @@ import { thinkBot } from './bot'
 import { createBotView } from './botView'
 import { regenerateShields, removeDestroyed, stepUnitCombat } from './combat'
 import { isDetectedBy } from './detection'
-import { updateTask } from './economy'
+import { updateTask, workTileOf } from './economy'
 import { createHasher, hashMapTerrain } from './hash'
 import { applyHazards, hazardSnapshots } from './hazards'
 import { stepMovement } from './movement'
@@ -134,6 +134,7 @@ export const takeSnapshot = (world: World): Snapshot => ({
     duration: unit.duration,
     carried: unit.task.kind === 'gather' ? unit.task.carried : 0,
     constructing: unit.task.kind === 'build',
+    workTile: workTileOf(world, unit),
     hp: unit.hp,
     shield: unit.shield,
     stance: unit.stance,

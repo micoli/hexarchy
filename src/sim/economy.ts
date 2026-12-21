@@ -116,6 +116,15 @@ const updateBuild = (world: World, unit: UnitState, task: Extract<Task, { kind: 
   }
 }
 
+// Tile the worker is mining or building, null while it is on its way.
+export const workTileOf = (world: World, unit: UnitState): Axial | null => {
+  const { task } = unit
+  if (task.kind === 'gather') return task.phase === 'mine' ? (findDeposit(world, task.depositId)?.tile ?? null) : null
+  if (task.kind !== 'build' || unit.next !== null) return null
+  const building = findBuilding(world, task.buildingId)
+  return building && isAdjacent(unit, building.tile) ? building.tile : null
+}
+
 export const updateTask = (world: World, unit: UnitState) => {
   const { task } = unit
   if (task.kind === 'gather') updateGather(world, unit, task)

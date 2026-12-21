@@ -14,6 +14,7 @@ export interface UnitSnapshot {
   duration: number
   carried: number
   constructing: boolean
+  workTile: Axial | null
   hp: number
   shield: number
   stance: Stance

@@ -31,7 +31,7 @@ import { UNITS, type UnitId } from '../content/units'
 import { type Axial, axialToWorld, worldToAxial } from '../shared/hex'
 import { type HexMap, mapCenter, tileIndex } from '../shared/hexMap'
 import { type HazardSnapshot, INITIAL_SNAPSHOT, type Snapshot } from '../shared/snapshot'
-import { aimHeadings } from './aimHeadings'
+import { aimHeadings, workHeadings } from './aimHeadings'
 import { buildFogMesh, setFogLevels } from './fogMesh'
 import { lerp, unitTilePosition } from './interpolation'
 import { createIsoCamera, type IsoCamera } from './isoCamera'
@@ -459,6 +459,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
     const { units } = snapshot
     resetModels(unitModels)
     unitMesh.count = 0
+    workHeadings(headings, units)
     aimHeadings(headings, snapshot.shots)
     if (headings.size > units.length * 2 + 64) {
       const alive = new Set(units.map((unit) => unit.id))
