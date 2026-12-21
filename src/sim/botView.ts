@@ -24,6 +24,8 @@ export interface BotState {
   enemyBuildings: BotMemory[]
   // The Bot fires no active Capacité before this Tick, so that it does not empty its Cristal on the first chance.
   abilityHoldUntil: number
+  // Unspent actions, in order-minutes per Tick: ACTION_COST buys one Order.
+  actionCredit: number
 }
 
 export interface BotUnit {

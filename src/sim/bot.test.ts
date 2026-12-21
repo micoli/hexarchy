@@ -59,6 +59,17 @@ describe('Bot without cheating', () => {
 })
 
 describe('Bot behaviour', () => {
+  it.each(['easy', 'normal', 'hard'] as const)('a %s Bot stays within its actions per minute', (difficulty) => {
+    const arena = makeArena({ camps: [bot(difficulty), bot(null)] })
+    const { actionsPerMinute, thinkInterval } = BOT_PROFILES[difficulty]
+    const hq = arena.world.buildings.find((building) => building.camp === 0)!
+    for (let i = 0; i < 12; i++) arena.spawn(0, 'worker', at(hq.tile, 2 + (i % 4), Math.floor(i / 4)))
+    const state = initialBotState(difficulty)
+    let count = 0
+    for (let tick = 0; tick < 600; tick += thinkInterval) count += thinkBot(state, createBotView(arena.world, 0)).length
+    expect(count).toBeLessThanOrEqual(actionsPerMinute + 4)
+  })
+
   it('tunes expansion, aggression and micro precision by difficulty', () => {
     const { easy, normal, hard } = BOT_PROFILES
     expect([easy, normal, hard].map((profile) => profile.expansionSpeed)).toEqual([1, 2, 3])
@@ -84,7 +95,7 @@ describe('Bot behaviour', () => {
   })
 
   it('takes a game to its end against another Bot, and the stronger difficulty wins', () => {
-    const sim = duel(bot('hard'), bot('easy'))
+    const sim = duel(bot('hard'), bot('easy'), 2)
     for (let i = 0; i < 6000 && !sim.snapshot().outcome; i++) sim.step()
     expect(sim.snapshot().outcome).toMatchObject({ reason: 'elimination', winner: 0 })
   })

@@ -10,8 +10,8 @@
     { "factionId": "aerians", "bot": "normal", "name": "Beta", "colorIndex": 1 }
   ],
   "orders": [],
-  "endTick": 2234,
-  "finalHash": 3248800109,
-  "winner": 0,
+  "endTick": 2773,
+  "finalHash": 1445067477,
+  "winner": 1,
   "reason": "elimination"
 }

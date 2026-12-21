@@ -16,8 +16,8 @@
     { "tick": 300, "camp": 0, "order": { "kind": "research" } },
     { "tick": 900, "camp": 0, "order": { "kind": "ability", "ability": "brood", "tile": { "q": 12, "r": 12 } } }
   ],
-  "endTick": 1516,
-  "finalHash": 1673064785,
+  "endTick": 1550,
+  "finalHash": 3266918359,
   "winner": 1,
   "reason": "elimination"
 }

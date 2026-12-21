@@ -10,8 +10,8 @@
     { "factionId": "illusionists", "bot": "hard", "name": "Beta", "colorIndex": 1 }
   ],
   "orders": [],
-  "endTick": 3000,
-  "finalHash": 1979305296,
+  "endTick": 2571,
+  "finalHash": 2020986064,
   "winner": 0,
-  "reason": "points"
+  "reason": "elimination"
 }

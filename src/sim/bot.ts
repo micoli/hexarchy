@@ -20,6 +20,8 @@ const MICRO_REACH_BONUS = 1
 const CLEARED_SLOT_RADIUS = 3
 const OWN_BASE_RADIUS = 6
 const RALLY_DISTANCE = 6
+const ACTION_COST = 600
+const ACTION_BURST = 4
 
 export const initialBotState = (difficulty: BotDifficulty): BotState => ({
   difficulty,
@@ -27,12 +29,14 @@ export const initialBotState = (difficulty: BotDifficulty): BotState => ({
   attacking: false,
   enemyBuildings: [],
   abilityHoldUntil: 0,
+  actionCredit: ACTION_BURST * ACTION_COST,
 })
 
 interface Budget {
   ore: number
   crystal: number
   population: number
+  actions: number
 }
 
 const spend = (budget: Budget, cost: { ore: number; crystal: number }, population = 0) => {
@@ -59,14 +63,25 @@ const rememberEnemies = (state: BotState, view: BotView) => {
   state.enemyBuildings = kept
 }
 
-const planGathering = (view: BotView, orders: Order[]) => {
+const issue = (budget: Budget, orders: Order[], order: Order) => {
+  budget.actions -= 1
+  orders.push(order)
+}
+
+const planGathering = (view: BotView, budget: Budget, orders: Order[]) => {
   const ore = view.deposits.filter((deposit) => deposit.resource === 'ore')
   const crystal = view.deposits.filter((deposit) => deposit.resource === 'crystal')
   const idle = view.units.filter((unit) => unit.kind === 'worker' && unit.activity === 'idle')
+  const assignments = new Map<number, number[]>()
   for (const worker of idle) {
     const wantsCrystal = crystal.length > 0 && worker.id % CRYSTAL_WORKER_MODULO === 0
     const deposit = nearest(worker.tile, wantsCrystal ? crystal : ore.length > 0 ? ore : crystal)
-    if (deposit) orders.push({ kind: 'collect', unitIds: [worker.id], depositId: deposit.id })
+    if (deposit) assignments.set(deposit.id, [...(assignments.get(deposit.id) ?? []), worker.id])
+  }
+  // Like a human box-selecting them, workers heading to the same deposit cost a single Order.
+  for (const [depositId, unitIds] of assignments) {
+    if (budget.actions < 1) return
+    issue(budget, orders, { kind: 'collect', unitIds, depositId })
   }
 }
 
@@ -83,7 +98,7 @@ const findBuildSite = (view: BotView, kind: BuildingId, home: Axial) => {
 const planConstruction = (view: BotView, profile: BotProfile, budget: Budget, home: Axial, orders: Order[]) => {
   const count = (kind: BuildingId) => view.buildings.filter((building) => building.kind === kind).length
   const unfinished = view.buildings.some((building) => !building.complete)
-  if (unfinished) return
+  if (unfinished || budget.actions < 1) return
   const builder = view.units.find((unit) => unit.kind === 'worker' && unit.activity !== 'build')
   if (!builder) return
   const wants: BuildingId[] = []
@@ -101,7 +116,7 @@ const planConstruction = (view: BotView, profile: BotProfile, budget: Budget, ho
   const tile = findBuildSite(view, kind, home)
   if (!tile) return
   spend(budget, BUILDINGS[kind])
-  orders.push({ kind: 'build', unitId: builder.id, building: kind, tile })
+  issue(budget, orders, { kind: 'build', unitId: builder.id, building: kind, tile })
 }
 
 const planResearch = (view: BotView, profile: BotProfile, budget: Budget, armySize: number, orders: Order[]) => {
@@ -109,9 +124,9 @@ const planResearch = (view: BotView, profile: BotProfile, budget: Budget, armySi
   if (view.researching || target > MAX_TIER || !view.buildings.some((building) => building.kind === 'barracks' && building.complete)) return
   if (target === MAX_TIER && (!profile.researchTier3 || armySize < REGROUP_BELOW * 2)) return
   const cost = RESEARCH[target as 2 | 3]
-  if (!canAfford(budget, cost)) return
+  if (budget.actions < 1 || !canAfford(budget, cost)) return
   spend(budget, cost)
-  orders.push({ kind: 'research' })
+  issue(budget, orders, { kind: 'research' })
 }
 
 const isProducible = (view: BotView, unit: UnitId, budget: Budget) => {
@@ -137,10 +152,16 @@ const scriptOf = (view: BotView) => ARMY_SCRIPTS[view.factionId as FactionId] ??
 const planProduction = (view: BotView, profile: BotProfile, state: BotState, budget: Budget, orders: Order[]) => {
   const hq = view.buildings.find((building) => building.kind === 'hq')
   const workers = view.units.filter((unit) => unit.kind === 'worker').length
-  if (hq && hq.queueLength < 2 && workers + hq.queueLength < profile.workerTarget && isProducible(view, 'worker', budget)) {
+  if (
+    budget.actions >= 1 &&
+    hq &&
+    hq.queueLength < 2 &&
+    workers + hq.queueLength < profile.workerTarget &&
+    isProducible(view, 'worker', budget)
+  ) {
     if (canAfford(budget, UNITS.worker)) {
       spend(budget, UNITS.worker, 1)
-      orders.push({ kind: 'produce', buildingId: hq.id, unit: 'worker' })
+      issue(budget, orders, { kind: 'produce', buildingId: hq.id, unit: 'worker' })
     }
   }
   const { units: script } = scriptOf(view)
@@ -148,10 +169,11 @@ const planProduction = (view: BotView, profile: BotProfile, state: BotState, bud
     (building) => building.complete && BUILDINGS[building.kind].produces.length > 0 && building.kind !== 'hq',
   )
   for (const producer of producers) {
-    if (!producer.rally) {
+    if (budget.actions >= 1 && !producer.rally) {
       const rally = rallyPoint(view)
-      if (rally) orders.push({ kind: 'rally', buildingId: producer.id, tile: rally })
+      if (rally) issue(budget, orders, { kind: 'rally', buildingId: producer.id, tile: rally })
     }
+    if (budget.actions < 1) return
     if (producer.queueLength >= 2) continue
     const trains = (unit: UnitId) => BUILDINGS[producer.kind].produces.includes(unit) && isProducible(view, unit, budget)
     const offset = script.findIndex((_, i) => trains(script[(state.scriptIndex + i) % script.length]!))
@@ -161,7 +183,7 @@ const planProduction = (view: BotView, profile: BotProfile, state: BotState, bud
     if (!canAfford(budget, UNITS[unit])) return
     spend(budget, UNITS[unit], UNITS[unit].population)
     state.scriptIndex = index + 1
-    orders.push({ kind: 'produce', buildingId: producer.id, unit })
+    issue(budget, orders, { kind: 'produce', buildingId: producer.id, unit })
   }
 }
 
@@ -181,9 +203,9 @@ const pickAttackTarget = (state: BotState, view: BotView, home: Axial): Axial | 
 
 const hashRoll = (tick: number, camp: number) => ((Math.imul(tick + 1, 2654435761) + Math.imul(camp + 1, 40503)) >>> 0) % 100
 
-const planMicro = (view: BotView, profile: BotProfile, army: BotView['units'], orders: Order[]) => {
-  if (profile.microPrecision === 0 || hashRoll(view.tick, view.camp) >= profile.microPrecision) return
-  const fighters = army.filter((unit) => unit.engaged)
+const planMicro = (view: BotView, profile: BotProfile, budget: Budget, orders: Order[]) => {
+  if (budget.actions < 1 || profile.microPrecision === 0 || hashRoll(view.tick, view.camp) >= profile.microPrecision) return
+  const fighters = view.units.filter((unit) => isFighter(unit) && unit.engaged)
   if (fighters.length === 0) return
   const reachable = view.enemyUnits.filter((enemy) =>
     fighters.some((unit) => hexDistance(unit.tile, enemy.tile) <= UNITS[unit.kind].attack!.range + MICRO_REACH_BONUS),
@@ -199,16 +221,17 @@ const planMicro = (view: BotView, profile: BotProfile, army: BotView['units'], o
     return attack.targets.includes(layer) && hexDistance(unit.tile, weakest.tile) <= attack.range + MICRO_REACH_BONUS
   })
   if (shooters.length > 0)
-    orders.push({ kind: 'attack', unitIds: shooters.map((unit) => unit.id), targetKind: 'unit', targetId: weakest.id })
+    issue(budget, orders, { kind: 'attack', unitIds: shooters.map((unit) => unit.id), targetKind: 'unit', targetId: weakest.id })
 }
 
 const isFighter = (unit: BotView['units'][number]) => UNITS[unit.kind].attack !== null
 
-const planBurrow = (view: BotView, orders: Order[]) => {
+const planBurrow = (view: BotView, budget: Budget, orders: Order[]) => {
+  if (budget.actions < 1) return
   const idle = view.units.filter(
     (unit) => UNITS[unit.kind].burrow !== null && !unit.burrowed && !unit.engaged && unit.activity === 'idle' && unit.combat === 'none',
   )
-  if (idle.length > 0) orders.push({ kind: 'burrow', unitIds: idle.map((unit) => unit.id), burrowed: true })
+  if (idle.length > 0) issue(budget, orders, { kind: 'burrow', unitIds: idle.map((unit) => unit.id), burrowed: true })
 }
 
 const countWithin = (center: Axial, radius: number, tiles: readonly Axial[]) =>
@@ -260,7 +283,7 @@ const chooseAbilityOrder = (view: BotView, profile: BotProfile, def: AbilityDef)
 }
 
 const planAbilities = (view: BotView, profile: BotProfile, state: BotState, budget: Budget, orders: Order[]) => {
-  if (view.tick < state.abilityHoldUntil) return
+  if (budget.actions < 1 || view.tick < state.abilityHoldUntil) return
   for (const { id, ready } of view.abilities) {
     const def = ABILITIES[id]
     if (!ready || budget.crystal < def.crystal) continue
@@ -268,12 +291,12 @@ const planAbilities = (view: BotView, profile: BotProfile, state: BotState, budg
     if (!order) continue
     budget.crystal -= def.crystal
     state.abilityHoldUntil = view.tick + profile.abilityPatience
-    orders.push(order)
+    issue(budget, orders, order)
     return
   }
 }
 
-const planArmy = (view: BotView, profile: BotProfile, state: BotState, home: Axial, orders: Order[]) => {
+const planArmy = (view: BotView, profile: BotProfile, state: BotState, budget: Budget, home: Axial, orders: Order[]) => {
   const army = view.units.filter((unit) => isFighter(unit))
   const fielded = army.filter((unit) => !unit.illusion).length
   const attackSize = Math.ceil((profile.attackArmySize * scriptOf(view).attackSizePercent) / 100)
@@ -282,17 +305,16 @@ const planArmy = (view: BotView, profile: BotProfile, state: BotState, home: Axi
   if (threat) {
     state.attacking = false
     const unitIds = army.filter((unit) => unit.combat !== 'amove').map((unit) => unit.id)
-    if (unitIds.length > 0) orders.push({ kind: 'amove', unitIds, target: threat.tile })
-    return planMicro(view, profile, army, orders)
+    if (budget.actions >= 1 && unitIds.length > 0) issue(budget, orders, { kind: 'amove', unitIds, target: threat.tile })
+    return
   }
   if (!state.attacking && fielded >= attackSize) state.attacking = true
   if (state.attacking && fielded < REGROUP_BELOW) state.attacking = false
-  if (!state.attacking) return
+  if (!state.attacking || budget.actions < 1) return
   const target = pickAttackTarget(state, view, home)
   if (!target) return
   const unitIds = army.filter((unit) => unit.activity === 'idle' && unit.combat === 'none').map((unit) => unit.id)
-  if (unitIds.length > 0) orders.push({ kind: 'amove', unitIds, target })
-  planMicro(view, profile, army, orders)
+  if (unitIds.length > 0) issue(budget, orders, { kind: 'amove', unitIds, target })
 }
 
 // Reads only what the Bot's view exposes, so it cannot see through the Brouillard de guerre.
@@ -301,14 +323,20 @@ export const thinkBot = (state: BotState, view: BotView): Order[] => {
   const hq = view.buildings.find((building) => building.kind === 'hq')
   if (!hq) return []
   const orders: Order[] = []
-  const budget: Budget = { ore: view.ore, crystal: view.crystal, population: view.population }
+  state.actionCredit = Math.min(state.actionCredit + profile.actionsPerMinute * profile.thinkInterval, ACTION_BURST * ACTION_COST)
+  const actions = Math.floor(state.actionCredit / ACTION_COST)
+  const budget: Budget = { ore: view.ore, crystal: view.crystal, population: view.population, actions }
   rememberEnemies(state, view)
-  planGathering(view, orders)
-  planConstruction(view, profile, budget, hq.tile, orders)
-  planResearch(view, profile, budget, view.units.filter(isFighter).length, orders)
-  planProduction(view, profile, state, budget, orders)
-  planBurrow(view, orders)
+  // Most urgent first: whatever the action budget cannot cover waits for a later think.
+  planArmy(view, profile, state, budget, hq.tile, orders)
   planAbilities(view, profile, state, budget, orders)
-  planArmy(view, profile, state, hq.tile, orders)
+  // Before construction: a later collect Order would pull the builder off its site.
+  planGathering(view, budget, orders)
+  planConstruction(view, profile, budget, hq.tile, orders)
+  planProduction(view, profile, state, budget, orders)
+  planResearch(view, profile, budget, view.units.filter(isFighter).length, orders)
+  planBurrow(view, budget, orders)
+  planMicro(view, profile, budget, orders)
+  state.actionCredit -= (actions - budget.actions) * ACTION_COST
   return orders
 }

@@ -8,6 +8,8 @@ export interface BotProfile {
   aggression: number
   microPrecision: number
   thinkInterval: number
+  // Orders a Bot may give per minute, so that it does not outpace a human player.
+  actionsPerMinute: number
   workerTarget: number
   barracksTarget: number
   attackArmySize: number
@@ -24,6 +26,7 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     aggression: 1,
     microPrecision: 0,
     thinkInterval: 20,
+    actionsPerMinute: 20,
     workerTarget: 5,
     barracksTarget: 1,
     attackArmySize: 14,
@@ -36,6 +39,7 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     aggression: 2,
     microPrecision: 50,
     thinkInterval: 15,
+    actionsPerMinute: 40,
     workerTarget: 7,
     barracksTarget: 2,
     attackArmySize: 10,
@@ -48,6 +52,7 @@ export const BOT_PROFILES: Record<BotDifficulty, BotProfile> = {
     aggression: 3,
     microPrecision: 100,
     thinkInterval: 10,
+    actionsPerMinute: 70,
     workerTarget: 9,
     barracksTarget: 3,
     attackArmySize: 7,
