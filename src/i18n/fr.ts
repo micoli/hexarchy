@@ -219,8 +219,25 @@ export const fr = {
     burrowers: { name: 'Fouisseurs', summary: 'Mouvement souterrain et embuscade' },
     swarm: { name: 'Essaim', summary: 'Unités nombreuses, bon marché, régénération' },
   },
+  help: {
+    title: 'Aide',
+    principleTitle: 'Principe des unités',
+    principle: [
+      'Le QG produit les Ouvriers. Ils récoltent le Minerai, le déposent au QG ou à une Raffinerie, et construisent les bâtiments dans la Zone d’influence.',
+      'Les unités de combat sortent des bâtiments de production : la Caserne pour tous les Camps, plus un bâtiment propre à chaque Faction. Le Générateur d’énergie augmente le plafond de population.',
+      'Les Paliers technologiques (recherche au QG) débloquent les unités avancées et les capacités actives.',
+    ],
+    eliteNote: '★ Unité d’élite : leur nombre est limité.',
+  },
   net: {
-    menu: { invite: 'Inviter', resumeLink: 'Lien de reprise', leave: 'Quitter', backToLobby: 'Retour au salon', open: 'Menu' },
+    menu: {
+      invite: 'Inviter',
+      resumeLink: 'Lien de reprise',
+      leave: 'Quitter',
+      backToLobby: 'Retour au salon',
+      help: 'Aide',
+      open: 'Menu',
+    },
     confirm: {
       accept: 'Confirmer',
       cancel: 'Annuler',

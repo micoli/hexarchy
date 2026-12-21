@@ -5,6 +5,7 @@ const BASE_VIEW_HEIGHT = 26
 const DISTANCE = 90
 const MIN_ZOOM = 0.6
 const MAX_ZOOM = 3
+const GROUND_STRETCH = 1 / Math.sin(PITCH)
 const YAW_STEP = Math.PI / 3
 const YAW_OFFSET = Math.PI / 6
 const YAW_SMOOTHING = 12
@@ -20,6 +21,7 @@ export interface IsoCamera {
   camera: OrthographicCamera
   rotate(direction: 1 | -1): void
   pan(right: number, forward: number): void
+  panByPixels(dx: number, dy: number, viewportHeight: number): void
   zoomBy(factor: number): void
   focus(x: number, z: number): void
   resize(width: number, height: number): void
@@ -65,6 +67,16 @@ export const createIsoCamera = (bounds: WorldBounds): IsoCamera => {
     pan: (right, forward) => {
       const forwardX = -Math.sin(yaw)
       const forwardZ = -Math.cos(yaw)
+      target.x += forwardX * forward - forwardZ * right
+      target.z += forwardZ * forward + forwardX * right
+      applyPose()
+    },
+    panByPixels: (dx, dy, viewportHeight) => {
+      const worldPerPixel = BASE_VIEW_HEIGHT / Math.max(viewportHeight, 1) / camera.zoom
+      const forwardX = -Math.sin(yaw)
+      const forwardZ = -Math.cos(yaw)
+      const right = -dx * worldPerPixel
+      const forward = dy * worldPerPixel * GROUND_STRETCH
       target.x += forwardX * forward - forwardZ * right
       target.z += forwardZ * forward + forwardX * right
       applyPose()

@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../i18n/language'
-import { AudioControls } from './AudioControls'
-import { LanguageSwitcher } from './LanguageSwitcher'
 import { usePersistentFlag } from './usePersistentFlag'
 
 interface TitleCardProps {
@@ -42,8 +40,6 @@ export const TitleCard = ({ menu, bodyName, seed, onRotate }: TitleCardProps) =>
             <button type="button" className="chip" aria-label={t.hud.rotateRight} onClick={() => onRotate(1)}>
               ⟳
             </button>
-            <LanguageSwitcher />
-            <AudioControls />
           </div>
         </>
       )}

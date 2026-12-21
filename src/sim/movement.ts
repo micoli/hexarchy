@@ -1,9 +1,9 @@
 import { COMBAT_RULES } from '../content/combat'
 import { passivesOf } from '../content/factions'
 import { UNITS } from '../content/units'
-import { type Axial, hexDistance, hexLine } from '../shared/hex'
+import { type Axial, HEX_DIRECTIONS, hexDistance, hexLine } from '../shared/hex'
 import { tileIndex } from '../shared/hexMap'
-import { findPath, moveCostAt } from './pathfinding'
+import { findPath, isPassable, moveCostAt } from './pathfinding'
 import { blockedFor, isAir, reservationsFor, type UnitState, type World } from './world'
 
 const REPATH_AFTER_WAITING_TICKS = 3
@@ -63,9 +63,23 @@ const repath = (world: World, unit: UnitState) => {
   unit.path = pathFor(world, unit, unit.tile, unit.goal)
 }
 
+const hasNoFreeNeighbor = (world: World, unit: UnitState) => {
+  const blocked = blockedFor(world, unit)
+  return HEX_DIRECTIONS.every((direction) => {
+    const index = tileIndex(world.map, { q: unit.tile.q + direction.q, r: unit.tile.r + direction.r })
+    return index < 0 || !isPassable(world.map, index) || blocked(index)
+  })
+}
+
 const startNextStep = (world: World, unit: UnitState) => {
   const step = unit.path[0]
   if (!step) {
+    if (!unit.goal) return
+    if (hasNoFreeNeighbor(world, unit)) {
+      unit.waiting = 1
+      return
+    }
+    if (unit.waiting > 0) return repath(world, unit)
     unit.goal = null
     return
   }

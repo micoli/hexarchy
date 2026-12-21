@@ -3,3 +3,6 @@ dist
 storybook-static
 .vitest/
 .env
+TODO.md
+test-results
+playwright-report

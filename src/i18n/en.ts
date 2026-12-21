@@ -218,8 +218,18 @@ export const en: Messages = {
     burrowers: { name: 'Burrowers', summary: 'Underground movement and ambush' },
     swarm: { name: 'Swarm', summary: 'Many cheap units, regeneration' },
   },
+  help: {
+    title: 'Help',
+    principleTitle: 'How units work',
+    principle: [
+      'The HQ produces Workers. They gather Ore, drop it off at the HQ or a Refinery, and build structures inside the influence Zone.',
+      'Combat units come out of production buildings: the Barracks for every Camp, plus one building specific to each Faction. The Generator raises the population cap.',
+      'Tech Tiers (researched at the HQ) unlock advanced units and active abilities.',
+    ],
+    eliteNote: '★ Elite unit: their number is capped.',
+  },
   net: {
-    menu: { invite: 'Invite', resumeLink: 'Resume link', leave: 'Leave', backToLobby: 'Back to lobby', open: 'Menu' },
+    menu: { invite: 'Invite', resumeLink: 'Resume link', leave: 'Leave', backToLobby: 'Back to lobby', help: 'Help', open: 'Menu' },
     confirm: {
       accept: 'Confirm',
       cancel: 'Cancel',

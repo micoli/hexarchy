@@ -13,6 +13,7 @@
     "lint": "biome ci .",
     "format": "biome check --write .",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "prepare": "git config core.hooksPath .githooks",
     "replays:update": "UPDATE_REPLAYS=1 vitest run src/sim/referenceReplays.test.ts"
   },
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "^1.66.1",
     "@storybook/react-vite": "^11.0.5",
     "@types/howler": "^2.2.13",
     "@types/react": "^19.3.3",
