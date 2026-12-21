@@ -34,6 +34,7 @@ import { type HazardSnapshot, INITIAL_SNAPSHOT, type Snapshot } from '../shared/
 import { buildFogMesh, setFogLevels } from './fogMesh'
 import { lerp, unitTilePosition } from './interpolation'
 import { createIsoCamera, type IsoCamera } from './isoCamera'
+import { loadModel } from './modelLibrary'
 import { buildTerrainMesh, type TerrainPalette, tileHeight } from './terrainMesh'
 
 const MAX_INSTANCES = 1024
@@ -67,6 +68,20 @@ const BURIED_FLATTEN = 0.25
 const ILLUSION_TINT = 0.55
 const GHOST_BASE_RADIUS = 0.9
 const WHITE = new Color(0xffffff)
+const UP = new Vector3(0, 1, 0)
+const UNIT_MODEL_SCALE = 1.4
+const BUILDING_MODEL_SCALE = 0.9
+const SPINNER_PHASE = 0.7
+const SPINNER_RADIANS_PER_MS = 0.04
+const MODEL_ROOT = `${import.meta.env.BASE_URL}models`
+
+// A loaded model is drawn by one instanced mesh for its fixed parts and one for the parts tinted with the camp colour.
+interface ModelMeshes {
+  body: InstancedMesh | null
+  team: InstancedMesh | null
+  spinners: { mesh: InstancedMesh; pivot: Vector3 }[]
+  count: number
+}
 
 const UNIT_LOOK: Record<UnitId, { radius: number; height: number }> = {
   worker: { radius: 0.7, height: 0.75 },
@@ -159,8 +174,29 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
     return mesh
   }
 
+  let disposed = false
+  const unitModels = new Map<UnitId, ModelMeshes>()
+  const buildingModels = new Map<BuildingId, ModelMeshes>()
+  const loadModels = <Id extends string>(ids: readonly Id[], folder: string, into: Map<Id, ModelMeshes>) =>
+    ids.forEach((id) => {
+      loadModel(`${MODEL_ROOT}/${folder}/${id}.glb`)
+        .then(({ body, team, spinners, material }) => {
+          if (disposed) return
+          const build = (geometry: typeof body) => (geometry ? instanced(geometry, material) : null)
+          into.set(id, {
+            body: build(body),
+            team: build(team),
+            spinners: spinners.map(({ geometry, pivot }) => ({ mesh: instanced(geometry, material), pivot })),
+            count: 0,
+          })
+        })
+        .catch(() => {})
+    })
+
   const unitMesh = instanced(new CylinderGeometry(UNIT_RADIUS * 0.7, UNIT_RADIUS, UNIT_HEIGHT, 6), new MeshLambertMaterial())
   const buildingMesh = instanced(new CylinderGeometry(0.5, 0.55, 1, 6), new MeshLambertMaterial())
+  loadModels(Object.keys(UNITS) as UnitId[], 'units', unitModels)
+  loadModels(Object.keys(BUILDINGS) as BuildingId[], 'buildings', buildingModels)
   const depositMesh = instanced(new IcosahedronGeometry(0.4), new MeshLambertMaterial())
   const selectionMesh = instanced(flatRing(0.5, 0.62), new MeshBasicMaterial({ color: SELECTION_COLOR }))
 
@@ -228,12 +264,18 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
   const pointer = new Vector2()
   const matrix = new Matrix4()
   const rotation = new Quaternion()
+  const yawRotation = new Quaternion()
+  const spinnerMatrix = new Matrix4()
+  const pivotMatrix = new Matrix4()
+  const spinMatrix = new Matrix4()
+  let spin = 0
   const scale = new Vector3(1, 1, 1)
   const position = new Vector3()
   const right = new Vector3()
   const barRotation = new Quaternion()
   let barCount = 0
   const color = new Color()
+  const bodyShade = new Color()
 
   let snapshot: Snapshot = INITIAL_SNAPSHOT
   let receivedAt = performance.now()
@@ -253,6 +295,57 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
   }
 
   const groundAt = (tile: Axial) => tileHeight(map, tileIndex(map, tile))
+
+  const placeModel = (
+    model: ModelMeshes,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    teamColor: Color,
+    bodyColor: Color,
+  ) => {
+    const index = model.count++
+    matrix.compose(position.set(x, y, z), yawRotation.setFromAxisAngle(UP, yaw), scale.set(sx, sy, sz))
+    scale.set(1, 1, 1)
+    for (const [mesh, tint] of [
+      [model.body, bodyColor],
+      [model.team, teamColor],
+    ] as const) {
+      if (!mesh) continue
+      mesh.setMatrixAt(index, matrix)
+      mesh.setColorAt(index, tint)
+      mesh.count = index + 1
+    }
+    for (const { mesh, pivot } of model.spinners) {
+      spinnerMatrix
+        .copy(matrix)
+        .multiply(pivotMatrix.makeTranslation(pivot))
+        .multiply(spinMatrix.makeRotationY(spin + index * SPINNER_PHASE))
+      mesh.setMatrixAt(index, spinnerMatrix)
+      mesh.setColorAt(index, bodyColor)
+      mesh.count = index + 1
+    }
+  }
+
+  const resetModels = (models: Map<unknown, ModelMeshes>) => {
+    for (const model of models.values()) {
+      model.count = 0
+      for (const mesh of [model.body, model.team, ...model.spinners.map(({ mesh }) => mesh)]) if (mesh) mesh.count = 0
+    }
+  }
+
+  const flushModels = (models: Map<unknown, ModelMeshes>) => {
+    for (const { body, team, spinners } of models.values())
+      for (const mesh of [body, team, ...spinners.map(({ mesh }) => mesh)]) {
+        if (!mesh) continue
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
+  }
 
   const place = (mesh: InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
     scale.set(sx, sy, sz)
@@ -350,8 +443,23 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
     })
   }
 
+  const headings = new Map<number, number>()
+  const headingOf = (unit: Snapshot['units'][number], x: number, z: number) => {
+    if (unit.next) {
+      const target = axialToWorld(unit.next)
+      if (Math.hypot(target.x - x, target.z - z) > 0.01) headings.set(unit.id, Math.atan2(target.x - x, target.z - z))
+    }
+    return headings.get(unit.id) ?? 0
+  }
+
   const updateUnits = (alpha: number) => {
     const { units } = snapshot
+    resetModels(unitModels)
+    unitMesh.count = 0
+    if (headings.size > units.length * 2 + 64) {
+      const alive = new Set(units.map((unit) => unit.id))
+      for (const id of headings.keys()) if (!alive.has(id)) headings.delete(id)
+    }
     if (unitPositions.length < units.length * 3) unitPositions = new Float32Array(units.length * 3)
     let rings = 0
     units.forEach((unit, i) => {
@@ -366,10 +474,17 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
       unitPositions[i * 3 + 1] = y
       unitPositions[i * 3 + 2] = z
       const flatten = unit.burrowed ? BURIED_FLATTEN : 1
-      place(unitMesh, i, x, ground + (UNIT_HEIGHT * look.height * flatten) / 2, z, look.radius, look.height * flatten, look.radius)
       color.setHex(campColor(unit.camp))
       if (unit.illusion) color.lerp(WHITE, ILLUSION_TINT)
-      unitMesh.setColorAt(i, color)
+      const model = unitModels.get(unit.kind)
+      if (model) {
+        const size = UNIT_MODEL_SCALE * (0.6 + 0.4 * look.radius)
+        placeModel(model, x, ground + lift, z, headingOf(unit, x, z), size, size * flatten, size, color, WHITE)
+      } else {
+        const index = unitMesh.count++
+        place(unitMesh, index, x, ground + (UNIT_HEIGHT * look.height * flatten) / 2, z, look.radius, look.height * flatten, look.radius)
+        unitMesh.setColorAt(index, color)
+      }
       const def = UNITS[unit.kind]
       drawBars(
         x,
@@ -381,20 +496,43 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
       )
       if (selectedUnits.has(unit.id)) place(selectionMesh, rings++, x, ground + 0.03, z, 1, 1, 1)
     })
-    finish(unitMesh, units.length)
+    finish(unitMesh, unitMesh.count)
+    flushModels(unitModels)
     return rings
   }
 
   const updateBuildings = (rings: number) => {
     const { buildings } = snapshot
-    buildings.forEach((building, i) => {
+    resetModels(buildingModels)
+    buildingMesh.count = 0
+    buildings.forEach((building) => {
       const { x, z } = axialToWorld(building.tile)
       const look = BUILDING_LOOK[building.kind]
       const ground = groundAt(building.tile)
       const total = building.complete ? 1 : Math.max(building.buildProgress / Math.max(BUILDINGS[building.kind].buildTicks, 1), 0.08)
       const height = look.height * (0.3 + 0.7 * total)
-      place(buildingMesh, i, x, ground + height / 2, z, look.radius, height, look.radius)
-      buildingMesh.setColorAt(i, color.setHex(campColor(building.camp)).multiplyScalar(building.complete ? 1 : UNFINISHED_SHADE))
+      const shade = building.complete ? 1 : UNFINISHED_SHADE
+      color.setHex(campColor(building.camp)).multiplyScalar(shade)
+      const model = buildingModels.get(building.kind)
+      if (model) {
+        const growth = 0.3 + 0.7 * total
+        placeModel(
+          model,
+          x,
+          ground,
+          z,
+          0,
+          BUILDING_MODEL_SCALE,
+          BUILDING_MODEL_SCALE * growth,
+          BUILDING_MODEL_SCALE,
+          color,
+          bodyShade.setScalar(shade),
+        )
+      } else {
+        const index = buildingMesh.count++
+        place(buildingMesh, index, x, ground + height / 2, z, look.radius, height, look.radius)
+        buildingMesh.setColorAt(index, color)
+      }
       const def = BUILDINGS[building.kind]
       drawBars(
         x,
@@ -406,7 +544,8 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
       )
       if (building.id === selectedBuilding) place(selectionMesh, rings++, x, ground + 0.03, z, 1.7, 1, 1.7)
     })
-    finish(buildingMesh, buildings.length)
+    finish(buildingMesh, buildingMesh.count)
+    flushModels(buildingModels)
     return rings
   }
 
@@ -441,6 +580,7 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
   const frame = (now: number) => {
     const deltaSeconds = Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
+    spin = now * SPINNER_RADIANS_PER_MS
     iso.update(deltaSeconds)
     barCount = 0
     barRotation.copy(iso.camera.quaternion)
@@ -543,7 +683,13 @@ export const createGameRenderer = (canvas: HTMLCanvasElement, map: HexMap, look:
       renderer.setAnimationLoop(frame)
     },
     dispose: () => {
+      disposed = true
       renderer.setAnimationLoop(null)
+      for (const { body, team, spinners } of [...unitModels.values(), ...buildingModels.values()])
+        for (const mesh of [body, team, ...spinners.map(({ mesh }) => mesh)]) {
+          mesh?.geometry.dispose()
+          mesh?.dispose()
+        }
       terrain.geometry.dispose()
       for (const mesh of [unitMesh, buildingMesh, depositMesh, selectionMesh, pingMesh, barBackMesh, barFillMesh]) mesh.dispose()
       fog.mesh.geometry.dispose()

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tools/models",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "lint": "biome ci .",
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "prepare": "git config core.hooksPath .githooks",
-    "replays:update": "UPDATE_REPLAYS=1 vitest run src/sim/referenceReplays.test.ts"
+    "replays:update": "UPDATE_REPLAYS=1 vitest run src/sim/referenceReplays.test.ts",
+    "models": "node tools/models/main.ts"
   },
   "dependencies": {
     "@micoli/p2p-game": "github:micoli/p2p-game#v0.1.1",
@@ -28,9 +29,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@gltf-transform/core": "^4.5.1",
     "@playwright/test": "^1.66.1",
     "@storybook/react-vite": "^11.0.5",
     "@types/howler": "^2.2.13",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
