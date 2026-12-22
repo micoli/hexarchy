@@ -245,6 +245,7 @@ export const fr = {
       backToLobby: 'Retour au salon',
       help: 'Aide',
       phoneUi: 'Interface téléphone',
+      matchInfo: 'Joueurs et chat',
       open: 'Menu',
     },
     confirm: {

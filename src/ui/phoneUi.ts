@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { readPersistentFlag, usePersistentFlag } from './usePersistentFlag'
 
 const KEY = 'phoneUi'
@@ -19,3 +19,20 @@ export const usePhoneUi = () => {
   useEffect(() => apply(forced), [forced])
   return [forced, toggle] as const
 }
+
+const PORTRAIT_QUERY = '(orientation: portrait)'
+
+const subscribePortrait = (onChange: () => void) => {
+  const media = window.matchMedia(PORTRAIT_QUERY)
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributeFilter: ['class'] })
+  media.addEventListener('change', onChange)
+  return () => {
+    observer.disconnect()
+    media.removeEventListener('change', onChange)
+  }
+}
+
+const isPhonePortrait = () => document.documentElement.classList.contains(CLASS) && window.matchMedia(PORTRAIT_QUERY).matches
+
+export const usePhonePortrait = () => useSyncExternalStore(subscribePortrait, isPhonePortrait, () => false)

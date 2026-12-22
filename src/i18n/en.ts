@@ -239,6 +239,7 @@ export const en: Messages = {
       backToLobby: 'Back to lobby',
       help: 'Help',
       phoneUi: 'Phone interface',
+      matchInfo: 'Players and chat',
       open: 'Menu',
     },
     confirm: {
