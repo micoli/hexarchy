@@ -11,6 +11,7 @@ export const startMatch = async (page: Page, faction: string) => {
 }
 
 export const dragSelect = async (page: Page, from: [number, number], to: [number, number]) => {
+  await page.keyboard.press('l')
   await page.mouse.move(...from)
   await page.mouse.down()
   await page.mouse.move(...to, { steps: 5 })

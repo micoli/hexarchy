@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useI18n } from '../i18n/language'
+import type { ChatMessage } from '../shared/lobby'
 import { AudioControls } from './AudioControls'
 import { BurgerMenu } from './BurgerMenu'
 import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { usePhoneUi } from './phoneUi'
+import { MatchInfoDialog } from './MatchInfoDialog'
+import { useUnreadMessages } from './useUnreadMessages'
 
 interface SessionMenuProps {
   canReturnToLobby: boolean
@@ -13,15 +15,21 @@ interface SessionMenuProps {
   onResumeLink(): void
   onBackToLobby(): void
   onLeave(): void
+  matchInfo?: { content: ReactNode; messages: ChatMessage[] }
 }
 
 type Confirmation = 'backToLobby' | 'leave'
 
-export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackToLobby, onLeave }: SessionMenuProps) => {
+export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackToLobby, onLeave, matchInfo }: SessionMenuProps) => {
   const { t } = useI18n()
   const [confirming, setConfirming] = useState<Confirmation | null>(null)
   const [helping, setHelping] = useState(false)
-  const [phoneUi, togglePhoneUi] = usePhoneUi()
+  const [showingInfo, setShowingInfo] = useState(false)
+  const [unread, markRead] = useUnreadMessages(matchInfo?.messages ?? [])
+  const closeInfo = () => {
+    markRead()
+    setShowingInfo(false)
+  }
   const confirm = () => {
     const action = confirming === 'backToLobby' ? onBackToLobby : onLeave
     setConfirming(null)
@@ -29,7 +37,7 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
   }
   return (
     <>
-      <BurgerMenu>
+      <BurgerMenu badge={showingInfo ? 0 : unread}>
         {(close) => {
           const run = (action: () => void) => () => {
             close()
@@ -37,6 +45,12 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
           }
           return (
             <>
+              {matchInfo && (
+                <button type="button" role="menuitem" className="menu-item" onClick={run(() => setShowingInfo(true))}>
+                  {t.net.menu.matchInfo}
+                  {unread > 0 && <span className="badge">{unread}</span>}
+                </button>
+              )}
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setHelping(true))}>
                 {t.net.menu.help}
               </button>
@@ -54,9 +68,6 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setConfirming('leave'))}>
                 {t.net.menu.leave}
               </button>
-              <button type="button" role="menuitemcheckbox" aria-checked={phoneUi} className="menu-item" onClick={togglePhoneUi}>
-                {phoneUi ? '☑' : '☐'} {t.net.menu.phoneUi}
-              </button>
               <div className="menu-settings">
                 <LanguageSwitcher />
                 <AudioControls />
@@ -65,6 +76,7 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
           )
         }}
       </BurgerMenu>
+      {matchInfo && showingInfo && <MatchInfoDialog onClose={closeInfo}>{matchInfo.content}</MatchInfoDialog>}
       {helping && <HelpDialog onClose={() => setHelping(false)} />}
       {confirming && (
         <ConfirmDialog

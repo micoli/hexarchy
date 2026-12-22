@@ -138,7 +138,7 @@ STR spatial en vue isométrique 3D, jouable sur des lunes ou planètes exotiques
 
 **Spectateur** : Joueur qui regarde sans jouer : arrivé en cours de partie ou au-delà du nombre de Camps max (il rejoint la suivante), ou Camp éliminé (vision complète, canal de chat réservé aux Spectateurs). Ne donne ni Ordre ni Ping.
 
-**Ping** : Marqueur posé sur la carte (Alt + clic) par un Joueur en vie, visible de tous pendant 5 s.
+**Ping** : Marqueur posé sur la carte (bouton ou P puis clic) par un Joueur en vie, visible de tous pendant 5 s.
 
 **Pause** : Arrêt de la simulation, possible en solo uniquement.
 

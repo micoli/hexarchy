@@ -1,25 +1,51 @@
 import { useI18n } from '../i18n/language'
+import type { HudProps } from './Hud'
 
-interface ActionDockProps {
-  modeActive: boolean
-  pingArmed: boolean
-  lassoArmed: boolean
-  onPing(): void
-  onLasso(): void
-  onSelectArmy(): void
-  onCancel(): void
-}
+type ActionDockProps = Pick<
+  HudProps,
+  | 'placing'
+  | 'attackMoveArmed'
+  | 'armedAbility'
+  | 'pingArmed'
+  | 'lassoArmed'
+  | 'selectedUnits'
+  | 'selectedBuilding'
+  | 'onPing'
+  | 'onLasso'
+  | 'onSelectArmy'
+  | 'onCancel'
+>
 
-export const ActionDock = ({ modeActive, pingArmed, lassoArmed, onPing, onLasso, onSelectArmy, onCancel }: ActionDockProps) => {
+export const ActionDock = ({
+  placing,
+  attackMoveArmed,
+  armedAbility,
+  pingArmed,
+  lassoArmed,
+  selectedUnits,
+  selectedBuilding,
+  onPing,
+  onLasso,
+  onSelectArmy,
+  onCancel,
+}: ActionDockProps) => {
   const { t } = useI18n()
+  const cancellable =
+    placing !== null ||
+    attackMoveArmed ||
+    armedAbility !== null ||
+    pingArmed ||
+    lassoArmed ||
+    selectedUnits.length > 0 ||
+    selectedBuilding !== null
   return (
     <div className="action-dock">
-      {modeActive && (
+      {cancellable && (
         <button
           type="button"
           className="dock-button cancel"
           aria-label={t.hud.actions.cancel}
-          title={t.hud.actions.cancel}
+          title={`${t.hud.actions.cancel} (${t.hud.actions.escapeKey})`}
           onClick={onCancel}
         >
           ✕
@@ -30,7 +56,7 @@ export const ActionDock = ({ modeActive, pingArmed, lassoArmed, onPing, onLasso,
         className={lassoArmed ? 'dock-button active' : 'dock-button'}
         aria-label={t.hud.actions.lasso}
         aria-pressed={lassoArmed}
-        title={t.hud.actions.lasso}
+        title={`${t.hud.actions.lasso} (L)`}
         onClick={onLasso}
       >
         <svg
@@ -46,7 +72,13 @@ export const ActionDock = ({ modeActive, pingArmed, lassoArmed, onPing, onLasso,
           <rect x="4" y="5" width="16" height="14" />
         </svg>
       </button>
-      <button type="button" className="dock-button" aria-label={t.hud.actions.army} title={t.hud.actions.army} onClick={onSelectArmy}>
+      <button
+        type="button"
+        className="dock-button"
+        aria-label={t.hud.actions.army}
+        title={`${t.hud.actions.army} (R)`}
+        onClick={onSelectArmy}
+      >
         <svg
           viewBox="0 0 24 24"
           width="22"
@@ -66,7 +98,7 @@ export const ActionDock = ({ modeActive, pingArmed, lassoArmed, onPing, onLasso,
         className={pingArmed ? 'dock-button active' : 'dock-button'}
         aria-label={t.hud.actions.ping}
         aria-pressed={pingArmed}
-        title={t.hud.actions.ping}
+        title={`${t.hud.actions.ping} (P)`}
         onClick={onPing}
       >
         <svg

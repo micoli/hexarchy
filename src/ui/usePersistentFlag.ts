@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const PREFIX = 'hexarchy.ui.'
 
-export const readPersistentFlag = (key: string, initial: boolean) => {
+const readPersistentFlag = (key: string, initial: boolean) => {
   try {
     const stored = localStorage.getItem(PREFIX + key)
     return stored === null ? initial : stored === '1'

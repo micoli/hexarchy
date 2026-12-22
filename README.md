@@ -14,6 +14,7 @@ Isometric 3D space RTS on a hex grid, played in the browser. 2 to 6 camps (human
 - Match length of 5, 10, 20 or 40 minutes, driving map size and starting resources
 - Deterministic simulation running in a Web Worker, which makes replays and lockstep P2P possible
 - Touch controls (lasso, select-all, ping, double tap to select a unit kind), English and French UI
+- Installable as a PWA; solo play works offline once loaded
 
 ## Stack
 

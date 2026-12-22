@@ -85,7 +85,7 @@ export const GameScreen = ({ connection, room, menu, social }: GameScreenProps) 
           onLasso={() => sessionRef.current?.armLasso()}
           onSelectArmy={() => sessionRef.current?.selectArmy()}
           onPing={() => sessionRef.current?.armPing()}
-          onCancel={() => sessionRef.current?.cancelModes()}
+          onCancel={() => sessionRef.current?.cancel()}
         />
       )}
     </>

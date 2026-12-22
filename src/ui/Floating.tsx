@@ -16,7 +16,9 @@ export const Floating = ({ anchor, matchWidth = false, className, onClose, child
   useLayoutEffect(() => {
     const rect = anchor.current?.getBoundingClientRect()
     if (!rect) return
-    setStyle({ top: rect.bottom + 2, left: rect.left, minWidth: matchWidth ? rect.width : undefined })
+    const rightmost = window.innerWidth - (ref.current?.offsetWidth ?? 0) - 4
+    const left = Math.max(0, Math.min(rect.left, rightmost))
+    setStyle({ top: rect.bottom + 2, left, minWidth: matchWidth ? rect.width : undefined })
   }, [anchor, matchWidth])
 
   useEffect(() => {

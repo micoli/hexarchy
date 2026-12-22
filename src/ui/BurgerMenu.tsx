@@ -2,7 +2,12 @@ import { type ReactNode, useRef, useState } from 'react'
 import { useI18n } from '../i18n/language'
 import { Floating } from './Floating'
 
-export const BurgerMenu = ({ children }: { children(close: () => void): ReactNode }) => {
+interface BurgerMenuProps {
+  badge?: number
+  children(close: () => void): ReactNode
+}
+
+export const BurgerMenu = ({ badge = 0, children }: BurgerMenuProps) => {
   const { t } = useI18n()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -17,7 +22,7 @@ export const BurgerMenu = ({ children }: { children(close: () => void): ReactNod
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        ☰
+        ☰{badge > 0 && <span className="badge">{badge}</span>}
       </button>
       {open && (
         <Floating anchor={buttonRef} className="burger-list" onClose={() => setOpen(false)}>

@@ -11,6 +11,7 @@ import { InviteDialog } from './InviteDialog'
 import { LobbyModal } from './LobbyModal'
 import type { LobbyActions } from './lobbyActions'
 import { OutcomePanel } from './OutcomePanel'
+import { usePhonePortrait } from './phoneUi'
 import { ResumeLinkDialog } from './ResumeLinkDialog'
 import { RosterPanel } from './RosterPanel'
 import { SessionMenu } from './SessionMenu'
@@ -45,6 +46,14 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
   const seconds = useSecondsSince(awaySince)
   const self = selfPlayerOf(room, selfId)
   const spectating = self?.role === 'spectator' || self?.eliminated === true
+  const portrait = usePhonePortrait()
+  const social =
+    room && selfId && room.phase !== 'lobby' ? (
+      <div className="social">
+        <RosterPanel players={room.players} selfId={selfId} />
+        <ChatPanel messages={room.chat} onSend={(text) => connection.session.act({ kind: 'chat', text })} />
+      </div>
+    ) : undefined
 
   return (
     <main className="game">
@@ -53,14 +62,7 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
           <GameScreen
             connection={connection}
             room={room}
-            social={
-              room.phase === 'lobby' ? undefined : (
-                <div className="social">
-                  <RosterPanel players={room.players} selfId={selfId} />
-                  <ChatPanel messages={room.chat} onSend={(text) => connection.session.act({ kind: 'chat', text })} />
-                </div>
-              )
-            }
+            social={portrait ? undefined : social}
             menu={
               room.phase === 'lobby' ? undefined : (
                 <SessionMenu
@@ -69,6 +71,7 @@ export const MatchScreen = ({ connection }: { connection: Connection }) => {
                   onResumeLink={() => setDialog('resume')}
                   onBackToLobby={() => connection.session.act({ kind: 'backToLobby' })}
                   onLeave={closeConnection}
+                  matchInfo={portrait ? { content: social, messages: room.chat } : undefined}
                 />
               )
             }
