@@ -31,15 +31,7 @@ export const PortraitHud = (props: HudProps) => {
             </button>
           </div>
         </div>
-        <ActionDock
-          modeActive={props.placing !== null || props.attackMoveArmed || props.armedAbility !== null || props.pingArmed || props.lassoArmed}
-          pingArmed={props.pingArmed}
-          lassoArmed={props.lassoArmed}
-          onPing={props.onPing}
-          onLasso={props.onLasso}
-          onSelectArmy={props.onSelectArmy}
-          onCancel={props.onCancel}
-        />
+        <ActionDock {...props} />
       </div>
       <BottomSheet {...props} />
     </div>

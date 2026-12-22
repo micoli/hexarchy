@@ -20,7 +20,6 @@ import { attachCameraInput } from './cameraInput'
 import { INITIAL_HUD, type MinimapData, type SelectedUnit, useHudStore } from './hudStore'
 import { pickBuilder } from './pickBuilder'
 import { type LiveFrame, subscribeFrames } from './sessionStore'
-import { isTouchLike } from './touchMode'
 
 const HUD_UPDATE_EVERY_TICKS = 2
 const NOTICE_TICKS = 30
@@ -41,7 +40,7 @@ export interface GameSession {
   armPing(): void
   armLasso(): void
   selectArmy(): void
-  cancelModes(): void
+  cancel(): void
   armAbility(slot: number): void
   burrow(burrowed: boolean): void
   focus(tile: Axial): void
@@ -265,6 +264,11 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     setPingArmed(false)
   }
 
+  const cancelOrDeselect = () => {
+    if (lassoArmed || pingArmed || attackMoveArmed || placing || armedAbility) return cancelModes()
+    select(EMPTY_SELECTION)
+  }
+
   const stopSelection = () => {
     if (selection.units.length > 0 && getCamp() !== null) sendOrder({ kind: 'stop', unitIds: selection.units })
   }
@@ -292,9 +296,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   let lastPointerType = 'mouse'
 
   const onPointerDown = (event: PointerEvent) => {
-    lastPointerType = isTouchLike(event) ? 'touch' : event.pointerType
-    if (isTouchLike(event) && !event.isPrimary) return
-    if (event.button === LEFT_BUTTON && event.altKey) return pingAt(event)
+    lastPointerType = event.pointerType
+    if (!event.isPrimary) return
     if (event.button === LEFT_BUTTON) dragStart = { x: event.clientX, y: event.clientY }
   }
 
@@ -312,8 +315,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       const effect = ABILITIES[armedAbility].effect
       renderer?.setGhost(renderer.pickTile(event.clientX, event.clientY), effect && 'radius' in effect ? effect.radius : 1)
     }
-    if (!dragStart || !isDrag(event) || placing) return
-    if (isTouchLike(event) && !lassoArmed) return
+    if (!lassoArmed || !dragStart || !isDrag(event) || placing) return
     const bounds = canvas.getBoundingClientRect()
     useHudStore.setState({
       selectionRect: {
@@ -353,7 +355,8 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     const start = dragStart
     dragStart = null
     useHudStore.setState({ selectionRect: null })
-    if (isTouchLike(event) && dragged && !lassoArmed) return
+    // A drag without the lasso only moves the camera.
+    if (dragged && !lassoArmed) return
     if (pingArmed) {
       if (!dragged) pingAt(event)
       return setPingArmed(false)
@@ -371,7 +374,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
       renderer.showMarker(tile)
       return sendOrder({ kind: 'amove', unitIds: selection.units, target: tile })
     }
-    if (!dragged && !inspect && isTouchLike(event) && tapOrders(event)) return
+    if (!dragged && !inspect && tapOrders(event)) return
     if (!dragged) return clickSelect(event)
     const selectable = new Set(selectableUnits().map((unit) => unit.id))
     setLassoArmed(false)
@@ -415,7 +418,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     return ownUnits().some((unit) => unit.kind === 'worker' && selection.units.includes(unit.id))
   }
 
-  // A tap on anything but an own unit or building orders the current selection, in place of a right click.
+  // A tap on anything but an own unit or building orders the current selection.
   const tapOrders = (event: PointerEvent) => {
     const hasSelection = selection.units.length > 0 || selection.buildingId !== null
     if (!hasSelection || (ownTargetAt(event) && !resumesConstruction(event))) return false
@@ -426,13 +429,16 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault()
     if (lastPointerType === 'touch') return
-    if (pingArmed || placing || attackMoveArmed || armedAbility) return cancelModes()
-    issueOrderAt(event)
+    cancelOrDeselect()
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
-    if (event.code === 'Escape') cancelModes()
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.code === 'Escape') cancelOrDeselect()
+    else if (event.code === 'KeyL') armLasso()
+    else if (event.code === 'KeyP') armPing()
+    else if (event.code === 'KeyR') selectArmy()
     else if (event.code === 'KeyF') armAttackMove()
     else if (event.code === 'Digit1' || event.code === 'Digit2') armAbility(event.code === 'Digit1' ? 0 : 1)
     else if (event.code === 'KeyB') toggleBurrow()
@@ -500,7 +506,7 @@ export const startGameSession = (canvas: HTMLCanvasElement, options: GameSession
     armPing,
     armLasso,
     selectArmy,
-    cancelModes,
+    cancel: cancelOrDeselect,
     armAbility,
     burrow: burrowSelection,
     focus: (tile) => {

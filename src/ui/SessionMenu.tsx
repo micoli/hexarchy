@@ -7,7 +7,6 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { HelpDialog } from './HelpDialog'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { MatchInfoDialog } from './MatchInfoDialog'
-import { usePhoneUi } from './phoneUi'
 import { useUnreadMessages } from './useUnreadMessages'
 
 interface SessionMenuProps {
@@ -25,7 +24,6 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
   const { t } = useI18n()
   const [confirming, setConfirming] = useState<Confirmation | null>(null)
   const [helping, setHelping] = useState(false)
-  const [phoneUi, togglePhoneUi] = usePhoneUi()
   const [showingInfo, setShowingInfo] = useState(false)
   const [unread, markRead] = useUnreadMessages(matchInfo?.messages ?? [])
   const closeInfo = () => {
@@ -69,9 +67,6 @@ export const SessionMenu = ({ canReturnToLobby, onInvite, onResumeLink, onBackTo
               )}
               <button type="button" role="menuitem" className="menu-item" onClick={run(() => setConfirming('leave'))}>
                 {t.net.menu.leave}
-              </button>
-              <button type="button" role="menuitemcheckbox" aria-checked={phoneUi} className="menu-item" onClick={togglePhoneUi}>
-                {phoneUi ? '☑' : '☐'} {t.net.menu.phoneUi}
               </button>
               <div className="menu-settings">
                 <LanguageSwitcher />

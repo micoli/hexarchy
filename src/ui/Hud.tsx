@@ -37,42 +37,37 @@ export interface HudActions {
 
 export type HudProps = HudStats & HudActions & { menu?: ReactNode; social?: ReactNode }
 
-const WideHud = ({
-  tick,
-  seed,
-  bodyId,
-  duration,
-  camp,
-  selectedUnits,
-  selectedBuilding,
-  placing,
-  notice,
-  alerts,
-  attackMoveArmed,
-  pingArmed,
-  lassoArmed,
-  armedAbility,
-  map,
-  minimap,
-  campColors,
-  onRotate,
-  onBuild,
-  onCancelPlacement,
-  onProduce,
-  onResearch,
-  onStop,
-  onStance,
-  onAttackMove,
-  onAbility,
-  onBurrow,
-  onFocus,
-  onPing,
-  onLasso,
-  onSelectArmy,
-  onCancel,
-  menu,
-  social,
-}: HudProps) => {
+const WideHud = (props: HudProps) => {
+  const {
+    tick,
+    seed,
+    bodyId,
+    duration,
+    camp,
+    selectedUnits,
+    selectedBuilding,
+    placing,
+    notice,
+    alerts,
+    attackMoveArmed,
+    armedAbility,
+    map,
+    minimap,
+    campColors,
+    onRotate,
+    onBuild,
+    onCancelPlacement,
+    onProduce,
+    onResearch,
+    onStop,
+    onStance,
+    onAttackMove,
+    onAbility,
+    onBurrow,
+    onFocus,
+    menu,
+    social,
+  } = props
   const { t } = useI18n()
   const bodyName = t.bodies[bodyId as keyof typeof t.bodies] ?? bodyId
   const activeNotice = notice && tick <= notice.untilTick ? notice : null
@@ -85,15 +80,7 @@ const WideHud = ({
         </div>
         <TitleCard menu={menu} bodyName={bodyName} seed={seed} onRotate={onRotate} />
       </div>
-      <ActionDock
-        modeActive={placing !== null || attackMoveArmed || armedAbility !== null || pingArmed || lassoArmed}
-        pingArmed={pingArmed}
-        lassoArmed={lassoArmed}
-        onPing={onPing}
-        onLasso={onLasso}
-        onSelectArmy={onSelectArmy}
-        onCancel={onCancel}
-      />
+      <ActionDock {...props} />
       <AlertStack alerts={alerts} />
       {activeNotice && <Notice reason={activeNotice.reason} />}
       <div className="bottom-row">

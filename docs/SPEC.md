@@ -46,7 +46,7 @@ Chaque Camp extrait du Minerai et du Cristal sur des Gisements finis pour faire 
 
 - A* sur grille hex, coût par Terrain, **Réservation de Case** à chaque Tick, contournement local, pas de poussée entre unités.
 - Commandes v1 : déplacer, attaquer, **A-move**, stop, **Stance** agressif/défensif. Pas de formations ni de patrouille.
-- Caméra isométrique à angle fixe, rotation par paliers de 60°, zoom borné. Sélection par rectangle, clic droit pour ordonner, groupes de contrôle Ctrl+1-9. **Ping** sur la carte.
+- Caméra isométrique à angle fixe, rotation par paliers de 60°, zoom borné. Une seule grammaire souris et tactile : clic pour sélectionner ou ordonner, glisser pour la caméra, rectangle via le lasso (L), clic droit ou Échap pour annuler. Groupes de contrôle Ctrl+1-9. **Ping** sur la carte.
 
 ## Factions
 
@@ -95,7 +95,7 @@ Chacun porte sa palette, son fond et sa définition de Danger dans `src/content/
 - Un Invité est identifié par un jeton propre à l'onglet ; son **Lien de reprise** (`?join=CODE&resume=JETON`, lien ou QR) permet de retrouver sa place depuis un autre appareil, et prend la place de l'ancien appareil (« remplacé »). Recharger l'onglet suffit à revenir.
 - **Away** : un Invité déconnecté garde sa place ; au Lobby il quitte simplement la liste. Après 60 s de partie, son Camp passe sous un vrai Bot (Ordre `control` journalisé, refusé côté Invité) et ses Ordres sont ignorés ; il reprend la main à son retour.
 - **Sauvegarde locale** de l'Hôte : IndexedDB, une entrée par Code de partie, 24 h, écrite à chaque changement (au plus une fois par seconde) et toutes les 10 s. Elle contient les réglages, le roster, les jetons et le journal des Ordres horodatés par Tick ; la **Reprise** rejoue ce journal (déterminisme) puis relance la partie. Les Invités attendent sur la partie figée avec un compteur « hôte injoignable depuis X s » et retrouvent leur place avec leur jeton, en Away. Migration d'hôte reportée en v2.
-- **Spectateur** : un arrivant en cours de partie, ou un Camp éliminé (ni QG ni Caserne), voit toute la carte et parle sur un canal réservé aux Spectateurs ; il ne peut ni donner d'Ordre ni poser de Ping. À « Retour au salon » (Hôte), les Spectateurs reprennent une place. Chat texte global (200 caractères, 50 derniers messages). **Ping** : Alt + clic, visible de tous 5 s. Voix en v2.
+- **Spectateur** : un arrivant en cours de partie, ou un Camp éliminé (ni QG ni Caserne), voit toute la carte et parle sur un canal réservé aux Spectateurs ; il ne peut ni donner d'Ordre ni poser de Ping. À « Retour au salon » (Hôte), les Spectateurs reprennent une place. Chat texte global (200 caractères, 50 derniers messages). **Ping** : bouton ou P puis clic, visible de tous 5 s. Voix en v2.
 
 ## Architecture
 

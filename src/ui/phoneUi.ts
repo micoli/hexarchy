@@ -1,23 +1,16 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { readPersistentFlag, usePersistentFlag } from './usePersistentFlag'
+import { useSyncExternalStore } from 'react'
 
-const KEY = 'phoneUi'
 const CLASS = 'phone-ui'
 const TOUCH_QUERY = '(pointer: coarse), (max-width: 700px), (max-height: 520px)'
 
-const apply = (forced: boolean) => {
-  document.documentElement.classList.toggle(CLASS, forced || window.matchMedia(TOUCH_QUERY).matches)
+const apply = (matches: boolean) => {
+  document.documentElement.classList.toggle(CLASS, matches)
 }
 
 export const initPhoneUi = () => {
-  apply(readPersistentFlag(KEY, false))
-  window.matchMedia(TOUCH_QUERY).addEventListener('change', () => apply(readPersistentFlag(KEY, false)))
-}
-
-export const usePhoneUi = () => {
-  const [forced, toggle] = usePersistentFlag(KEY)
-  useEffect(() => apply(forced), [forced])
-  return [forced, toggle] as const
+  const media = window.matchMedia(TOUCH_QUERY)
+  apply(media.matches)
+  media.addEventListener('change', () => apply(media.matches))
 }
 
 const PORTRAIT_QUERY = '(orientation: portrait)'
