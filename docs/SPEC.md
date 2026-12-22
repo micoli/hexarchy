@@ -107,6 +107,7 @@ Chacun porte sa palette, son fond et sa définition de Danger dans `src/content/
 - `net` : protocole, sessions Hôte et Invité, Lobby, Sauvegarde locale (s'appuie sur `@micoli/p2p-game` pour le transport Trystero, le Send rate et le stockage IndexedDB, comme masquerader). `game` branche la simulation (Worker) et l'interface sur `net`.
 - Pont vers React : Instantané par Tick pour le rendu, store Zustand à 5 Hz pour l'interface.
 - Outillage identique à masquerader : Vite, React, Biome, mise, npm, Storybook (HUD), i18n FR/EN, déploiement statique GitHub Pages, Sentry sans données personnelles, Howler.
+- **PWA** : installable, assets précachés par un service worker (`vite-plugin-pwa`) ; le solo fonctionne hors ligne après un premier chargement, le multijoueur exige le réseau. Une nouvelle version ne s'active qu'après fermeture de tous les onglets, pour ne pas couper une partie.
 - Tests : unitaires (pathfinding, combat, économie) et parties complètes rejouées (Seed + Ordres) comparées par hash d'état final ; Replays de référence en CI.
 
 ## Interface
