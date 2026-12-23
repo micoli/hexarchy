@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { buildAtSite, dragSelect, SITE, startMatch } from './helpers'
 
-const selectEveryUnit = (page: Page) => dragSelect(page, [270, 180], [1000, 700])
+const selectEveryUnit = (page: Page) => dragSelect(page, [300, 180], [1000, 700])
 
 const fantassins = (page: Page) => page.getByRole('listitem').filter({ hasText: /Fantassin/ })
 
